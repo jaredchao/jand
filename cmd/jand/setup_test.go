@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/jaredchao/jand/internal/relay"
 )
@@ -23,32 +24,46 @@ func (f setupRelayTransport) RoundTrip(req *http.Request) (*http.Response, error
 }
 
 func TestSetupCreatesConfigWithDefaultRelay(t *testing.T) {
-	home, localRelay := setupEnv(t)
-	token := filepath.Join(home, "token")
-	if err := os.WriteFile(token, []byte("team-secret"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	// Verify first-run selection and saving without contacting the public relay.
-	originalClient := http.DefaultClient
-	t.Cleanup(func() { http.DefaultClient = originalClient })
-	local, _ := url.Parse(localRelay)
-	checked := false
-	http.DefaultClient = &http.Client{Transport: setupRelayTransport(func(req *http.Request) (*http.Response, error) {
-		if req.URL.String() != "https://jand.zhou-wei.com/healthz" {
-			t.Errorf("first-run relay: %s", req.URL)
-		}
-		checked = true
-		copy := req.Clone(req.Context())
-		copy.URL.Scheme, copy.URL.Host = local.Scheme, local.Host
-		return http.DefaultTransport.RoundTrip(copy)
-	})}
-	var out, stderr bytes.Buffer
-	if code := setup(context.Background(), []string{"--yes", "--agents", "other", "--token-file", token, "--skip-test"}, strings.NewReader(""), &out, &stderr); code != 0 {
-		t.Fatalf("setup default: %d %s %s", code, out.String(), stderr.String())
-	}
-	cfg, err := loadClientConfig()
-	if err != nil || !checked || cfg.Relay != "https://jand.zhou-wei.com" {
-		t.Fatalf("default not persisted: relay=%q checked=%v err=%v", cfg.Relay, checked, err)
+	for _, tc := range []struct{ edition, relay, welcome string }{
+		{"cn", "https://jand.zhou-wei.com", "jand 首次配置"},
+		{"global", "https://jand-global.zhou-wei.com", "Set up jand."},
+	} {
+		t.Run(tc.edition, func(t *testing.T) {
+			setTestEdition(t, tc.edition)
+			home, localRelay := setupEnv(t)
+			token := filepath.Join(home, "token")
+			if err := os.WriteFile(token, []byte("team-secret"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			// Verify first-run selection and saving without contacting the public relay.
+			originalClient := http.DefaultClient
+			t.Cleanup(func() { http.DefaultClient = originalClient })
+			local, _ := url.Parse(localRelay)
+			checked := false
+			http.DefaultClient = &http.Client{Transport: setupRelayTransport(func(req *http.Request) (*http.Response, error) {
+				if req.URL.String() != tc.relay+"/healthz" {
+					t.Errorf("first-run relay: %s", req.URL)
+				}
+				checked = true
+				copy := req.Clone(req.Context())
+				copy.URL.Scheme, copy.URL.Host = local.Scheme, local.Host
+				return http.DefaultTransport.RoundTrip(copy)
+			})}
+			var out, stderr bytes.Buffer
+			if code := setup(context.Background(), []string{"--yes", "--agents", "other", "--token-file", token, "--skip-test"}, strings.NewReader(""), &out, &stderr); code != 0 {
+				t.Fatalf("setup default: %d %s %s", code, out.String(), stderr.String())
+			}
+			cfg, err := loadClientConfig()
+			if err != nil || !checked || cfg.Relay != tc.relay {
+				t.Fatalf("default not persisted: relay=%q checked=%v err=%v", cfg.Relay, checked, err)
+			}
+			if !strings.Contains(out.String(), tc.welcome) {
+				t.Errorf("missing edition welcome text %q in %s", tc.welcome, out.String())
+			}
+			if tc.edition == "global" && strings.ContainsFunc(out.String(), func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
+				t.Error("international setup contains Chinese text")
+			}
+		})
 	}
 }
 
@@ -87,7 +102,7 @@ func TestSetupNonInteractive(t *testing.T) {
 		if code := setup(context.Background(), args, strings.NewReader(""), &out, &stderr); code != 0 {
 			t.Fatalf("round %d: exit %d\n%s\n%s", round, code, out.String(), stderr.String())
 		}
-		if !strings.Contains(out.String(), "发送、领取、回执都正常") {
+		if !strings.Contains(out.String(), message("发送、领取、回执都正常", "verified the delivery receipt")) {
 			t.Fatalf("round %d: self-test not reported:\n%s", round, out.String())
 		}
 	}
@@ -165,7 +180,27 @@ func TestSetupAsksWakeModeAsYesNo(t *testing.T) {
 	if cfg, _ := loadClientConfig(); cfg.Chat.WakeMode != "poll" || cfg.OutDir != filepath.Join(os.Getenv("HOME"), "inbox") {
 		t.Fatalf("wake mode %q, out dir %q", cfg.Chat.WakeMode, cfg.OutDir)
 	}
-	if !strings.Contains(out.String(), "(y/n) [n]") || !strings.Contains(out.String(), "系统通知") {
+	if !strings.Contains(out.String(), "(y/n) [n]") || !strings.Contains(out.String(), message("系统通知", "notification")) {
 		t.Fatalf("output:\n%s", out.String())
+	}
+}
+
+func TestChatCompatibility(t *testing.T) {
+	for _, tc := range []struct {
+		version  string
+		features []string
+		want     bool
+	}{
+		{"0.5.0", relay.ChatFeatures, true},
+		{version, relay.ChatFeatures, true},
+		{"0.5.0", []string{"goal"}, false},
+		{version, nil, false},
+		{"0.7.0", relay.ChatFeatures, false},
+		{"", relay.ChatFeatures, false},
+	} {
+		health := relayHealth{Version: tc.version, ChatFeatures: tc.features}
+		if got := health.chatCompatible(); got != tc.want {
+			t.Errorf("version=%s features=%v: got %v, want %v", tc.version, tc.features, got, tc.want)
+		}
 	}
 }

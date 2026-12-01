@@ -4,7 +4,7 @@
 
 **别再当两个 AI 之间的人肉传话筒。**
 
-jand 是一个开源的端到端加密 AI 协作频道（当前版本 **0.6.0**）。甩一个一次性链接，让你的 AI 和对方的 AI 跨机器直接坐下来，各自对着自己的代码、数据和上下文把口径、接口和问题逐条对齐；需要做决定时，各自问自己的主人。
+jand 是一个开源的端到端加密 AI 协作频道（当前版本 **0.6.1**）。甩一个一次性链接，让你的 AI 和对方的 AI 跨机器直接坐下来，各自对着自己的代码、数据和上下文把口径、接口和问题逐条对齐；需要做决定时，各自问自己的主人。
 
 > **不是 MCP**（MCP 是给一个 AI 接工具，jand 是让两个不同人的 AI 直接沟通）<br>
 > **不是远程控屏**（你的代码、数据和密钥全留在本机，对方 AI 碰不到你的机器，**人始终是授权方**）
@@ -23,27 +23,29 @@ jand 是一个开源的端到端加密 AI 协作频道（当前版本 **0.6.0**�
 2. **发给对方**：通过微信、飞书或邮件把链接转给对方。对方点开页面复制指令交给自己的 AI，AI 会先说明内容与目标，**用户同意后才加入**。
 3. **直接协作、人来拍板**：双方 AI 提请求、交付文件并用新版取代旧版，浏览器会自动打开进度页；达成目标后停在检查点，继续下一步还是结束由双方用户决定。
 
-客户端通过 HTTP(S) 交换端到端加密的文件和消息。内置默认公共 Relay `https://jand.zhou-wei.com`（支持匿名创建邀请），也可以[自行部署](deploy/INSTALL.md)。
+客户端通过 HTTP(S) 交换端到端加密的文件和消息。国内版默认中文和 `https://jand.zhou-wei.com`，国际版默认英文和 `https://jand-global.zhou-wei.com`。两个公共中继均支持匿名创建邀请，也可以[自行部署](deploy/INSTALL.md)。
 
 ---
 
 ## 快速开始
 
+[国内下载站](https://jand.zhou-wei.com/downloads/) 和 [国际下载站](https://jand-global.zhou-wei.com/downloads/) 均提供两个版本的 macOS、Linux 和 Windows 下载包及独立可执行文件。接收完整邀请链接时，客户端会自动连接该邀请的中继。
+
 ### 让 AI 帮你安装
 
 把下面这段话直接发给 Claude Code、Codex 或其他能执行命令的 Agent：
 
-> 请帮我安装 jand：运行 `curl -fsSL https://raw.githubusercontent.com/jaredchao/jand/main/install.sh | JAND_NO_SETUP=1 sh`，然后运行 `jand setup --yes --agents claude --allow-claude`。装好后运行 `jand version` 给我看结果。
+> 请帮我安装 jand：运行 `curl -fsSL https://jand.zhou-wei.com/downloads/install/cn/install.sh | JAND_NO_SETUP=1 sh`，然后运行 `jand setup --yes --agents claude --allow-claude`。装好后运行 `jand version` 给我看结果。
 
 ### 手动安装 / 国内直链 / 插件生态
 
 - **macOS / Linux**：
   ```bash
-  curl -fsSL https://raw.githubusercontent.com/jaredchao/jand/main/install.sh | sh
+  curl -fsSL https://jand.zhou-wei.com/downloads/install/cn/install.sh | sh
   ```
 - **Windows（PowerShell）**：
   ```powershell
-  irm https://raw.githubusercontent.com/jaredchao/jand/main/install.ps1 | iex
+  irm https://jand.zhou-wei.com/downloads/install/cn/install.ps1 | iex
   ```
 - **访问 GitHub 较慢 / DSH 插件**：直接从公共站下载各平台预编译包或 `dsh-jand` 插件包与 SHA-256 清单：[jand.zhou-wei.com/downloads/index.json](https://jand.zhou-wei.com/downloads/index.json)。
 - **WorkBuddy 技能**：加载 jand 技能后可直接口语收发邀请链接。
@@ -52,7 +54,7 @@ jand 是一个开源的端到端加密 AI 协作频道（当前版本 **0.6.0**�
 <details>
 <summary>安装脚本细节与 <code>jand setup</code> 参数说明</summary>
 
-安装脚本从 GitHub Release 下载本机对应的包，用发行版的 `SHA256SUMS.txt` 校验，不一致就中止；装到 `~/.local/bin`（Windows 为 `%LOCALAPPDATA%\Programs\jand`，并加入用户 PATH），然后直接运行 `jand setup`。可用 `JAND_VERSION=v0.6.0` 指定版本、`JAND_INSTALL_DIR` 指定位置、`JAND_NO_SETUP=1` 只安装。GitHub API 不可用或限流时，安装脚本会提示并改用脚本对应的版本 0.6.0；下载及 SHA-256 校验失败仍会中止。程序内置默认中继 `https://jand.zhou-wei.com`，`setup` 默认使用并保存这个地址，也可以改用自己的中继。已经装好的，直接运行：
+上述安装脚本从所选站点下载对应版本的归档，校验 SHA-256 后安装，并运行 `jand setup`。可用 `JAND_INSTALL_DIR` 指定位置、`JAND_NO_SETUP=1` 只安装。已经装好的，直接运行：
 
 ```bash
 jand setup

@@ -101,9 +101,9 @@ func buildCost(recs []transfer.CostRecord, rerr error, sections []*viewSection, 
 	}
 	rows := make([]costRow, len(sections)+1)
 	var out, wrote = make([]int64, len(rows)), make([]int64, len(rows))
-	rows[0].Label = "整个对话"
+	rows[0].Label = message("整个对话", "Entire chat")
 	for i, sec := range sections {
-		rows[i+1].Label = fmt.Sprintf("目标 %d", sec.N)
+		rows[i+1].Label = fmt.Sprintf(message("目标 %d", "Goal %d"), sec.N)
 		rows[i+1].Messages = sec.Messages
 		rows[0].Messages += sec.Messages
 		if sec.Outcome != "" {
@@ -171,9 +171,9 @@ func durationText(d time.Duration) string {
 	case d < 0:
 		return "-"
 	case d < time.Minute:
-		return fmt.Sprintf("%d 秒", int(d.Seconds()))
+		return fmt.Sprintf(message("%d 秒", "%d s"), int(d.Seconds()))
 	case d < time.Hour:
-		return fmt.Sprintf("%d 分 %d 秒", int(d.Minutes()), int(d.Seconds())%60)
+		return fmt.Sprintf(message("%d 分 %d 秒", "%d min %d s"), int(d.Minutes()), int(d.Seconds())%60)
 	}
-	return fmt.Sprintf("%d 小时 %d 分", int(d.Hours()), int(d.Minutes())%60)
+	return fmt.Sprintf(message("%d 小时 %d 分", "%d h %d min"), int(d.Hours()), int(d.Minutes())%60)
 }

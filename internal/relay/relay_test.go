@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 
 	"github.com/jaredchao/jand/internal/code"
 )
@@ -164,31 +165,49 @@ func TestRootSaysWhatThisIs(t *testing.T) {
 }
 
 func TestLinkLandingPage(t *testing.T) {
-	r := New(DefaultConfig())
-	defer r.Close()
-	srv := httptest.NewServer(r)
-	defer srv.Close()
-	resp, err := srv.Client().Get(srv.URL + "/r")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	page := string(body)
-	if resp.StatusCode != 200 || !strings.Contains(page, "jand 接收链接") || !strings.Contains(page, "一键复制") {
-		t.Fatalf("unexpected landing page response: HTTP %d", resp.StatusCode)
-	}
-	_, scriptAndRest, ok := strings.Cut(page, "<script>")
-	script, _, closed := strings.Cut(scriptAndRest, "</script>")
-	if !ok || !closed || script == "" {
-		t.Fatal("landing page script is missing")
-	}
-	hash := sha256.Sum256([]byte(script))
-	want := "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-" + base64.StdEncoding.EncodeToString(hash[:]) + "'"
-	if got := resp.Header.Get("Content-Security-Policy"); got != want {
-		t.Fatalf("CSP = %q, want %q", got, want)
+	for _, tc := range []struct {
+		name, title, prompt string
+		english             bool
+	}{
+		{"cn", "jand 接收链接", "一键复制", false},
+		{"global", "jand invitation", "Copy prompt for your agent", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := DefaultConfig()
+			cfg.International = tc.english
+			r := New(cfg)
+			defer r.Close()
+			srv := httptest.NewServer(r)
+			defer srv.Close()
+			resp, err := srv.Client().Get(srv.URL + "/r")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			page := string(body)
+			if resp.StatusCode != 200 || !strings.Contains(page, tc.title) || !strings.Contains(page, tc.prompt) {
+				t.Fatalf("unexpected landing page response: HTTP %d", resp.StatusCode)
+			}
+			if !strings.Contains(page, `href="/downloads/"`) || strings.Contains(page, "jand.zhou-wei.com/downloads") {
+				t.Fatal("expected downloads on the invitation origin")
+			}
+			if tc.english && strings.ContainsFunc(page, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
+				t.Fatal("English invitation contains Chinese text")
+			}
+			_, scriptAndRest, ok := strings.Cut(page, "<script>")
+			script, _, closed := strings.Cut(scriptAndRest, "</script>")
+			if !ok || !closed || script == "" {
+				t.Fatal("landing page script is missing")
+			}
+			hash := sha256.Sum256([]byte(script))
+			want := "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-" + base64.StdEncoding.EncodeToString(hash[:]) + "'"
+			if got := resp.Header.Get("Content-Security-Policy"); got != want {
+				t.Fatalf("CSP = %q, want %q", got, want)
+			}
+		})
 	}
 }

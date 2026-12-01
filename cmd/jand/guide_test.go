@@ -5,9 +5,11 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"unicode"
 )
 
 func TestGuideRendering(t *testing.T) {
+	setTestEdition(t, "cn")
 	both := renderGuide("/opt/jand", "https://relay.example.com", "", "all")
 	for _, leftover := range []string{"__JAND__", "__RELAY_URL__", "packaging-note", "<!--", "BUILD-INFO", "QUICKSTART"} {
 		if strings.Contains(both, leftover) {
@@ -29,6 +31,7 @@ func TestGuideRendering(t *testing.T) {
 }
 
 func TestHelpAgentTopic(t *testing.T) {
+	setTestEdition(t, "cn")
 	t.Setenv("JAND_HOME", t.TempDir())
 	var out, stderr bytes.Buffer
 	if code := run(context.Background(), []string{"help", "agent"}, &out, &stderr); code != 0 || !strings.HasPrefix(out.String(), "# jand · 给 Agent 的使用说明") {
@@ -48,6 +51,7 @@ func TestHelpAgentTopic(t *testing.T) {
 }
 
 func TestGuideTopics(t *testing.T) {
+	setTestEdition(t, "cn")
 	all := renderGuide("jand", "r", "", "all")
 	core := renderGuide("jand", "r", "", "core")
 	if len(core)*3 > len(all) {
@@ -77,6 +81,26 @@ func TestGuideTopics(t *testing.T) {
 	for _, topic := range []string{"chat-host", "chat-guest"} {
 		if !strings.Contains(renderGuide("jand", "r", "", topic), "jand help agent chat`") {
 			t.Errorf("%s does not point to the chat topic", topic)
+		}
+	}
+}
+
+func TestGlobalGuideTopicsAndTemplate(t *testing.T) {
+	setTestEdition(t, "global")
+	t.Setenv("JAND_HOME", t.TempDir())
+	t.Setenv("JAND_RELAY", "")
+	for _, args := range [][]string{
+		{"help"}, {"chat", "--help"}, {"help", "agent"}, {"help", "template"},
+		{"help", "agent", "send"}, {"help", "agent", "receive"}, {"help", "agent", "chat-host"},
+		{"help", "agent", "chat-guest"}, {"help", "agent", "chat"}, {"help", "agent", "host"},
+	} {
+		var out, stderr bytes.Buffer
+		if code := run(context.Background(), args, &out, &stderr); code != 0 {
+			t.Fatalf("%v: %d %s", args, code, stderr.String())
+		}
+		text := out.String()
+		if len(strings.TrimSpace(text)) < 100 || strings.Contains(text, "<!--") || strings.Contains(text, "__JAND__") || strings.Contains(text, domesticRelay) || strings.ContainsFunc(text, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
+			t.Fatalf("%v produced incomplete or untranslated help", args)
 		}
 	}
 }

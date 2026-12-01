@@ -43,7 +43,7 @@ func history(ctx context.Context, sub string, args []string, out, stderr io.Writ
 	}
 	dir := transfer.DefaultStateDir()
 	if sub != "watch" && (*agent != "" || *thread != "") {
-		fmt.Fprintln(stderr, "--agent and --thread are only supported by chat watch")
+		fmt.Fprintln(stderr, message("只有 chat watch 支持 --agent 和 --thread", "--agent and --thread are only supported by chat watch"))
 		return 2
 	}
 	if sub == "watch" {
@@ -69,7 +69,7 @@ func history(ctx context.Context, sub string, args []string, out, stderr io.Writ
 			}
 		}
 		if !*jsonOutput {
-			fmt.Fprintln(out, "Watching for events your agent has not read yet. Ctrl-C stops watching; it never takes messages from the agent.")
+			fmt.Fprintln(out, message("正在观察 Agent 尚未读取的事件。按 Ctrl-C 停止观察，消息仍由 Agent 领取。", "Watching for events your agent has not read yet. Ctrl-C stops watching; it never takes messages from the agent."))
 		}
 		emit := watchPrinter(out, *jsonOutput)
 		if *notify {
@@ -122,7 +122,7 @@ func history(ctx context.Context, sub string, args []string, out, stderr io.Writ
 		}
 		printList(out, list, *jsonOutput)
 		if hidden > 0 && !*jsonOutput {
-			fmt.Fprintf(out, "(%d chats that ended more than a week ago are hidden; --all shows them)\n", hidden)
+			fmt.Fprintf(out, message("（已隐藏 %d 个结束超过一周的对话，使用 --all 查看。）\n", "(%d chats that ended more than a week ago are hidden; --all shows them)\n"), hidden)
 		}
 		return 0
 	}
@@ -170,11 +170,11 @@ func history(ctx context.Context, sub string, args []string, out, stderr io.Writ
 		if *jsonOutput {
 			json.NewEncoder(out).Encode(map[string]string{"event": "view", "chat": summary.ID, "path": path})
 		} else {
-			fmt.Fprintf(out, "Wrote %s\n", path)
+			fmt.Fprintf(out, message("已写入 %s\n", "Wrote %s\n"), path)
 		}
 		if !*noOpen {
 			if err := openBrowser(path); err != nil {
-				fmt.Fprintf(stderr, "Could not open a browser (%v); open the file yourself.\n", err)
+				fmt.Fprintf(stderr, message("浏览器打开失败（%v），请手动打开文件。\n", "Could not open a browser (%v); open the file yourself.\n"), err)
 			}
 		}
 		return 0
@@ -197,17 +197,17 @@ func watchPrinter(out io.Writer, jsonOutput bool) func(transfer.Event) {
 			if e.ReplyTo != "" {
 				tag += " -> " + e.ReplyTo
 			}
-			fmt.Fprintf(out, "\a%s  %s sent %s; your agent has not read it yet\n%s\n", now, e.From, tag, indent(clip(printable(e.Text), 300)))
+			fmt.Fprintf(out, message("\a%s  %s 发来 %s，本方 Agent 尚未读取\n%s\n", "\a%s  %s sent %s; your agent has not read it yet\n%s\n"), now, e.From, tag, indent(clip(printable(e.Text), 300)))
 		case "done":
-			fmt.Fprintf(out, "\a%s  %s reports its share done; your agent has not read it yet\n", now, e.From)
+			fmt.Fprintf(out, message("\a%s  %s 已报告完成，本方 Agent 尚未读取\n", "\a%s  %s reports its share done; your agent has not read it yet\n"), now, e.From)
 		case "checkpoint":
-			fmt.Fprintf(out, "\a%s  checkpoint (%s): the chat is paused; ask your agent to check in with you\n", now, cmp.Or(e.Reason, "peer"))
+			fmt.Fprintf(out, message("\a%s  检查点（%s）：对话已暂停，请与本方 Agent 确认\n", "\a%s  checkpoint (%s): the chat is paused; ask your agent to check in with you\n"), now, cmp.Or(e.Reason, "peer"))
 		case "proposal":
-			fmt.Fprintf(out, "\a%s  %s proposes a next goal; your agent must show it to you\n%s\n", now, e.From, indent(clip(printable(e.Goal), 300)))
+			fmt.Fprintf(out, message("\a%s  %s 提议了下一项目标，请本方 Agent 向你展示\n%s\n", "\a%s  %s proposes a next goal; your agent must show it to you\n%s\n"), now, e.From, indent(clip(printable(e.Goal), 300)))
 		case "resumed":
-			fmt.Fprintf(out, "%s  new goal accepted; the chat resumed\n", now)
+			fmt.Fprintf(out, message("%s  新目标已获同意，对话继续\n", "%s  new goal accepted; the chat resumed\n"), now)
 		case "closed", "expired", "declined":
-			fmt.Fprintf(out, "\a%s  the chat ended (%s)\n", now, cmp.Or(e.Reason, e.Event))
+			fmt.Fprintf(out, message("\a%s  对话已结束（%s）\n", "\a%s  the chat ended (%s)\n"), now, cmp.Or(e.Reason, e.Event))
 		case "error":
 			fmt.Fprintf(out, "%s  %s\n", now, e.Message)
 		default:
@@ -221,15 +221,15 @@ func watchPrinter(out io.Writer, jsonOutput bool) func(transfer.Event) {
 func watchNotice(e transfer.Event) (title, body string) {
 	switch e.Event {
 	case "message":
-		return "jand：对方发来 " + e.ID + " " + e.Kind, "你的 Agent 还没读，去叫它看一下。" + clip(oneLine(e.Text), 80)
+		return message("jand：对方发来 ", "jand: received ") + e.ID + " " + e.Kind, message("你的 Agent 还没读，去叫它看一下。", "Your agent has not read this yet. Ask it to take a look. ") + clip(oneLine(e.Text), 80)
 	case "done":
-		return "jand：对方报告完成", "叫你的 Agent 看一下，并核对结果。"
+		return message("jand：对方报告完成", "jand: the peer marked their work done"), message("叫你的 Agent 看一下，并核对结果。", "Ask your agent to review the result.")
 	case "checkpoint":
-		return "jand：对话暂停了", "需要你决定结束还是继续，去问你的 Agent。"
+		return message("jand：对话暂停了", "jand: the chat is paused"), message("需要你决定结束还是继续，去问你的 Agent。", "Tell your agent whether to end the chat or continue.")
 	case "proposal":
-		return "jand：对方提出了新目标", "需要你同意才会继续，去问你的 Agent。"
+		return message("jand：对方提出了新目标", "jand: the peer proposed a goal"), message("需要你同意才会继续，去问你的 Agent。", "Tell your agent if you want to proceed.")
 	case "closed", "expired", "declined":
-		return "jand：对话结束了", "去问你的 Agent 结论。"
+		return message("jand：对话结束了", "jand: the chat has ended"), message("去问你的 Agent 结论。", "Ask your agent for the outcome.")
 	}
 	return "", ""
 }
@@ -263,19 +263,19 @@ func printList(out io.Writer, list []transfer.ChatSummary, jsonOutput bool) {
 		return
 	}
 	if len(list) == 0 {
-		fmt.Fprintf(out, "No chats in %s.\n", transfer.DefaultStateDir())
+		fmt.Fprintf(out, message("%s 中还没有对话。\n", "No chats in %s.\n"), transfer.DefaultStateDir())
 		return
 	}
-	fmt.Fprintf(out, "%-8s  %-5s  %-7s  %4s  %-16s  %s\n", "CHAT", "ROLE", "STATUS", "MSGS", "LAST", "GOAL")
+	fmt.Fprintf(out, "%-8s  %-5s  %-7s  %4s  %-16s  %s\n", message("对话", "CHAT"), message("角色", "ROLE"), message("状态", "STATUS"), message("消息", "MSGS"), message("最后活动", "LAST"), message("目标", "GOAL"))
 	for _, c := range list {
 		fmt.Fprintf(out, "%-8s  %-5s  %-7s  %4d  %-16s  %s\n", c.ID[:8], c.Role, c.Status, c.Messages, localTime(c.Last, "2006-01-02 15:04"), clip(oneLine(c.Goal), 60))
 	}
 }
 
 func printHeader(out io.Writer, c transfer.ChatSummary) {
-	fmt.Fprintf(out, "Chat %s  you are the %s  status: %s  relay: %s\n", c.ID[:8], c.Role, c.Status, c.Relay)
+	fmt.Fprintf(out, message("对话 %s  本方角色：%s  状态：%s  中继：%s\n", "Chat %s  you are the %s  status: %s  relay: %s\n"), c.ID[:8], c.Role, c.Status, c.Relay)
 	if c.Goal != "" {
-		fmt.Fprintf(out, "Goal: %s\n", printable(c.Goal))
+		fmt.Fprintf(out, message("目标：%s\n", "Goal: %s\n"), printable(c.Goal))
 	}
 	fmt.Fprintln(out, strings.Repeat("-", 60))
 }
@@ -298,7 +298,11 @@ func printLine(out io.Writer, self string, l transfer.TranscriptLine) {
 		}
 		fmt.Fprintf(out, "%s%s\n%s\n", head, tag, indent(printable(l.Text)))
 	default:
-		fmt.Fprintf(out, "%s%s\n", head, lineLabel(l))
+		label := lineLabel(l)
+		if !international() {
+			label = viewAction(l, self)
+		}
+		fmt.Fprintf(out, "%s%s\n", head, label)
 		if l.Text != "" && showsText(l.Kind) {
 			fmt.Fprintf(out, "%s\n", indent(printable(l.Text)))
 		}
@@ -433,7 +437,7 @@ func followLog(ctx context.Context, dir string, c transfer.ChatSummary, n int, j
 //go:embed view.html
 var viewPage string
 
-var viewTemplate = template.Must(template.New("view").Funcs(template.FuncMap{"text": printable}).Parse(viewPage))
+var viewTemplate = template.Must(template.New("view").Funcs(template.FuncMap{"text": printable, "msg": message, "english": international}).Parse(viewPage))
 
 // viewItem is one entry of the page: who did what, and how it relates to
 // other entries (what it answers, what answered it, what replaced it).
@@ -496,17 +500,27 @@ type viewResult struct {
 	Deliveries []viewRequest
 }
 
-var messageAction = map[string]string{
-	"note":     "留言",
-	"progress": "通报进展 · 不需要回应",
-	"request":  "提出请求 · 需要对方回应",
-	"reply":    "回复",
-	"delivery": "交付产物 · 请对方取用并验证",
+var messageAction = map[string][2]string{
+	"note":     {"留言", "Note"},
+	"progress": {"通报进展 · 不需要回应", "Progress update"},
+	"request":  {"提出请求 · 需要对方回应", "Request · response needed"},
+	"reply":    {"回复", "Reply"},
+	"delivery": {"交付产物 · 请对方取用并验证", "Delivery · review requested"},
 }
 
-var statusText = map[string]string{
-	"waiting": "等待对方加入", "active": "进行中", "paused": "已暂停，等待用户决定",
-	"ended": "已结束", "unknown": "未知",
+var statusText = map[string][2]string{
+	"waiting": {"等待对方加入", "Waiting for the peer to join"},
+	"active":  {"进行中", "Active"},
+	"paused":  {"已暂停，等待用户决定", "Paused pending a decision"},
+	"ended":   {"已结束", "Ended"},
+	"unknown": {"未知", "Unknown"},
+}
+
+func viewLabel(labels map[string][2]string, value string) string {
+	if pair, ok := labels[value]; ok {
+		return message(pair[0], pair[1])
+	}
+	return value
 }
 
 // viewAction says in words what a transcript entry did.
@@ -514,44 +528,44 @@ func viewAction(l transfer.TranscriptLine, self string) string {
 	switch l.Kind {
 	case "message":
 		if l.Type == "reply" && l.ReplyTo != "" {
-			return "回复 " + l.ReplyTo
+			return message("回复 ", "Reply to ") + l.ReplyTo
 		}
-		return cmp.Or(messageAction[l.Type], l.Type)
+		return viewLabel(messageAction, l.Type)
 	case "started":
-		return fmt.Sprintf("发起对话，提出目标（流程 %s，预算 %s）%s", orDefault(l.Workflow), budgetWords(l.Budget), planWords(l))
+		return fmt.Sprintf(message("发起对话，提出目标（流程 %s，预算 %s）%s", "Started the chat and proposed a goal (workflow %s, budget %s)%s"), orDefault(l.Workflow), budgetWords(l.Budget), planWords(l))
 	case "joined":
 		if l.Text == "" && l.Workflow == "" {
-			return "同意目标，加入了对话"
+			return message("同意目标，加入了对话", "Accepted the goal and joined")
 		}
-		return fmt.Sprintf("同意目标，加入对话（流程 %s，预算 %s）%s", orDefault(l.Workflow), budgetWords(l.Budget), planWords(l))
+		return fmt.Sprintf(message("同意目标，加入对话（流程 %s，预算 %s）%s", "Accepted the goal and joined (workflow %s, budget %s)%s"), orDefault(l.Workflow), budgetWords(l.Budget), planWords(l))
 	case "advanced":
-		return fmt.Sprintf("按用户事先的授权（%s），没有再问用户，推进到计划中的目标 %d", advanceWords(l.Mode), l.Step)
+		return fmt.Sprintf(message("按用户事先的授权（%s），没有再问用户，推进到计划中的目标 %d", "Advanced with prior authorization (%s) to planned goal %d"), advanceWords(l.Mode), l.Step)
 	case "advance_off":
-		return "用户关闭了自动推进，之后每个目标都要问用户"
+		return message("用户关闭了自动推进，之后每个目标都要问用户", "Automatic advance disabled. Each new goal needs approval.")
 	case "opened":
-		return "领取了交接包，正在请自己的用户决定是否加入"
+		return message("领取了交接包，正在请自己的用户决定是否加入", "Claimed the handoff and is asking the user whether to join")
 	case "done":
-		return "报告：自己负责的部分已完成"
+		return message("报告：自己负责的部分已完成", "Marked their share of the work done")
 	case "checkpoint":
 		switch l.Text {
 		case "all_done":
-			return "双方都已完成，对话暂停，等双方的用户决定结束还是继续"
+			return message("双方都已完成，对话暂停，等双方的用户决定结束还是继续", "Both sides finished. The chat is paused until the users decide whether to continue.")
 		case "any_done":
-			return "按流程，一方完成即暂停，等双方的用户验收"
+			return message("按流程，一方完成即暂停，等双方的用户验收", "One side finished. The workflow paused for review.")
 		case "budget":
-			return "这个目标的消息预算用完了，对话暂停，等双方的用户决定"
+			return message("这个目标的消息预算用完了，对话暂停，等双方的用户决定", "Message budget reached. The chat is paused for a decision.")
 		}
-		return "要求立即暂停，请双方的用户决定"
+		return message("要求立即暂停，请双方的用户决定", "Requested a pause for a decision")
 	case "proposal":
-		return "提出下一个目标（需要双方的用户都同意）"
+		return message("提出下一个目标（需要双方的用户都同意）", "Proposed a new goal for both users to approve")
 	case "resumed":
-		return fmt.Sprintf("双方都同意了新目标，对话继续（预算 %s）", budgetWords(l.Budget))
+		return fmt.Sprintf(message("双方都同意了新目标，对话继续（预算 %s）", "Both sides accepted the new goal. Chat resumed (budget %s)."), budgetWords(l.Budget))
 	case "decline":
-		return "拒绝了邀请"
+		return message("拒绝了邀请", "Declined the invitation")
 	case "closed":
-		return "结束了对话"
+		return message("结束了对话", "Closed the chat")
 	case "expired":
-		return "对话超时自动结束（" + l.Text + "）"
+		return fmt.Sprintf(message("对话超时自动结束（%s）", "Chat expired (%s)"), l.Text)
 	}
 	return l.Kind
 }
@@ -570,7 +584,7 @@ func planWords(l transfer.TranscriptLine) string {
 		return ""
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "；附计划 %d 个后续目标，本方推进方式：%s", len(l.Plan), advanceWords(l.Mode))
+	fmt.Fprintf(&b, message("；附计划 %d 个后续目标，本方推进方式：%s", ". Plan: %d further goals, advance mode: %s"), len(l.Plan), advanceWords(l.Mode))
 	for i, step := range l.Plan {
 		fmt.Fprintf(&b, "\n%d. %s", i+2, step.Goal)
 	}
@@ -580,18 +594,18 @@ func planWords(l transfer.TranscriptLine) string {
 func advanceWords(mode string) string {
 	switch mode {
 	case "", "ask":
-		return "每步问用户"
+		return message("每步问用户", "Ask at each step")
 	case "auto":
-		return "直接推进"
+		return message("直接推进", "Advance automatically")
 	}
-	return "等用户 " + mode + "，没答复就推进"
+	return fmt.Sprintf(message("等用户 %s，没答复就推进", "Wait %s for a decision, then advance"), mode)
 }
 
 func budgetWords(n int) string {
 	if n == 0 {
-		return "按 Relay 默认"
+		return message("按 Relay 默认", "relay default")
 	}
-	return fmt.Sprintf("%d 条", n)
+	return fmt.Sprintf(message("%d 条", "%d"), n)
 }
 
 // writeView renders the chat as one self-contained HTML page: no scripts,
@@ -599,7 +613,7 @@ func budgetWords(n int) string {
 func writeView(path string, c transfer.ChatSummary, lines []transfer.TranscriptLine, recs []transfer.CostRecord, rerr error) error {
 	d := viewData{Chat: c, Short: c.ID[:8], Started: localTime(c.Started, "2006-01-02 15:04:05"),
 		Last: localTime(c.Last, "2006-01-02 15:04:05"), Budget: budgetWords(c.Budget),
-		Status: cmp.Or(statusText[c.Status], c.Status), Generated: time.Now().Format("2006-01-02 15:04:05"),
+		Status: viewLabel(statusText, c.Status), Generated: time.Now().Format("2006-01-02 15:04:05"),
 		MyRole: c.Role, PeerRole: "guest"}
 	if c.Role == "guest" {
 		d.PeerRole = "host"
@@ -607,11 +621,11 @@ func writeView(path string, c transfer.ChatSummary, lines []transfer.TranscriptL
 	who := func(role string) string {
 		switch role {
 		case c.Role:
-			return "我方 Agent"
+			return message("我方 Agent", "Your agent")
 		case "relay":
 			return "Relay"
 		}
-		return "对方 Agent"
+		return message("对方 Agent", "Peer agent")
 	}
 	byID := map[string]*viewItem{}
 	var section *viewSection
@@ -628,7 +642,7 @@ func writeView(path string, c transfer.ChatSummary, lines []transfer.TranscriptL
 			plan = l.Plan
 		}
 		if l.Kind == "advanced" {
-			auto = "按预授权推进（" + advanceWords(l.Mode) + "）"
+			auto = fmt.Sprintf(message("按预授权推进（%s）", "Advanced with prior authorization (%s)"), advanceWords(l.Mode))
 		}
 		if section == nil || l.Kind == "resumed" {
 			goal := ""
@@ -667,7 +681,7 @@ func writeView(path string, c transfer.ChatSummary, lines []transfer.TranscriptL
 			}
 		}
 		if l.Kind == "checkpoint" || l.Kind == "closed" || l.Kind == "expired" {
-			section.Outcome = it.Who + "：" + it.Action
+			section.Outcome = it.Who + message("：", ": ") + it.Action
 		}
 		switch l.Kind {
 		case "proposal":
@@ -742,25 +756,25 @@ func viewNowFor(c transfer.ChatSummary, d viewData, proposal *viewItem) viewNow 
 	}
 	switch c.Status {
 	case "waiting":
-		return viewNow{"wait", "邀请已发出，等对方的用户同意加入", "对方同意之前，两边都不会开始。"}
+		return viewNow{"wait", message("邀请已发出，等对方的用户同意加入", "Invitation sent, waiting for the peer to accept"), message("对方同意之前，两边都不会开始。", "The chat starts when the peer accepts.")}
 	case "active":
-		detail := fmt.Sprintf("目标 %d · 本段 %d 条消息 · 最后活动 %s", max(len(d.Sections), 1), messages, localTime(c.Last, "15:04:05"))
+		detail := fmt.Sprintf(message("目标 %d · 本段 %d 条消息 · 最后活动 %s", "Goal %d · %d messages · last active %s"), max(len(d.Sections), 1), messages, localTime(c.Last, "15:04:05"))
 		if d.Pending > 0 {
-			detail += fmt.Sprintf(" · %d 个请求等回应", d.Pending)
+			detail += fmt.Sprintf(message(" · %d 个请求等回应", " · %d open requests"), d.Pending)
 		}
-		return viewNow{"live", "对话进行中", detail + "\n你可以随时向自己的 Agent 补充要求或要求停止。这里只显示已收到的进展。"}
+		return viewNow{"live", message("对话进行中", "Chat in progress"), detail + message("\n你可以随时向自己的 Agent 补充要求或要求停止。这里只显示已收到的进展。", "\nYou can give your agent more instructions or ask it to stop. Only received updates are shown.")}
 	case "paused":
 		if proposal != nil && proposal.Mine {
-			return viewNow{"wait", "我方提出了下一个目标，等对方的用户同意", proposal.Text}
+			return viewNow{"wait", message("我方提出了下一个目标，等对方的用户同意", "Your side proposed the next goal. Waiting for the peer to accept."), proposal.Text}
 		}
 		if proposal != nil {
-			return viewNow{"act", "对方提出了下一个目标，要你同意才会继续", proposal.Text + "\n\n同意或不同意，都直接告诉你的 Agent。"}
+			return viewNow{"act", message("对方提出了下一个目标，要你同意才会继续", "The peer proposed a new goal for your approval."), proposal.Text + message("\n\n同意或不同意，都直接告诉你的 Agent。", "\n\nTell your agent whether you accept.")}
 		}
-		return viewNow{"act", "这一轮停下了，等你决定：结束，还是继续", outcome + "\n\n看看下面的结果，然后告诉你的 Agent。"}
+		return viewNow{"act", message("这一轮停下了，等你决定：结束，还是继续", "This goal is paused. Would you like to finish or continue?"), outcome + message("\n\n看看下面的结果，然后告诉你的 Agent。", "\n\nReview the results below, then tell your agent.")}
 	case "ended":
-		return viewNow{"done", "对话已结束", outcome}
+		return viewNow{"done", message("对话已结束", "Chat ended"), outcome}
 	}
-	return viewNow{"wait", "状态未知", "这个对话开始于 jand 0.4.3 之前，没有完整记录。"}
+	return viewNow{"wait", message("状态未知", "Status unknown"), message("这个对话开始于 jand 0.4.3 之前，没有完整记录。", "This chat started before jand 0.4.3 and has an incomplete history.")}
 }
 
 func firstLine(s string) string {

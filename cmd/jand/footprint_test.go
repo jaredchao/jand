@@ -157,7 +157,7 @@ func TestUninstallDryRunChangesNothing(t *testing.T) {
 	home := installed(t)
 	var out, stderr bytes.Buffer
 	uninstall([]string{"--dry-run"}, strings.NewReader(""), &out, &stderr)
-	if _, err := os.Stat(filepath.Join(home, "jand", "config.json")); err != nil || !strings.Contains(out.String(), "删除：") {
+	if _, err := os.Stat(filepath.Join(home, "jand", "config.json")); err != nil || !strings.Contains(out.String(), message("删除：", "Remove:")) {
 		t.Fatalf("dry run changed something or listed nothing:\n%s", out.String())
 	}
 }

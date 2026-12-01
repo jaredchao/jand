@@ -84,27 +84,27 @@ func selfPath() string {
 // knows what exists and what uninstall will take back.
 func printFootprint(out io.Writer, cfg clientConfig, r installRecord) {
 	row := func(label, value string) { fmt.Fprintf(out, "  %s %s\n", padWidth(label, 10), value) }
-	fmt.Fprintln(out, "jand 在本机用到的位置（客户端不写日志；卸载用 jand uninstall，会先把历史打包给你）：")
-	row("程序", firstSet(r.Program, selfPath()))
-	row("配置", clientConfigPath())
+	fmt.Fprintln(out, message("jand 在本机用到的位置（客户端不写日志；卸载用 jand uninstall，会先把历史打包给你）：", "Files used by jand on this machine. To uninstall, run jand uninstall. It offers to archive your history first."))
+	row(message("程序", "Program"), firstSet(r.Program, selfPath()))
+	row(message("配置", "Config"), clientConfigPath())
 	if cfg.AccessTokenFile != "" {
-		row("访问令牌", cfg.AccessTokenFile+"（权限 600）")
+		row(message("访问令牌", "Token"), cfg.AccessTokenFile+message("（权限 600）", " (mode 600)"))
 	}
-	row("对话记录", transfer.DefaultStateDir()+"（每个对话的记录、状态，以及 chat view 生成的网页）")
-	row("收到的文件", firstSet(cfg.OutDir, "当前目录下的 received/"))
+	row(message("对话记录", "Chat history"), transfer.DefaultStateDir()+message("（每个对话的记录、状态，以及 chat view 生成的网页）", " (transcripts, state, and HTML chat pages)"))
+	row(message("收到的文件", "Received"), firstSet(cfg.OutDir, message("当前目录下的 received/", "received/ under the working directory")))
 	if r.ClaudeSkill != "" {
-		row("Claude", r.ClaudeSkill+"（skill）")
+		row("Claude", r.ClaudeSkill+message("（skill）", " (skill)"))
 	}
 	for _, rule := range r.ClaudeRules {
-		row("", claudeSettingsPath()+" 中一条放行规则 "+rule)
+		row("", claudeSettingsPath()+message(" 中一条放行规则 ", " permits ")+rule)
 	}
 	for _, b := range r.ClaudeBackups {
-		row("", "放行前的备份 "+b)
+		row("", message("放行前的备份 ", "Previous settings backup: ")+b)
 	}
 	if r.CodexAgents != "" {
-		row("Codex", r.CodexAgents+" 中带 jand 标记的一段")
+		row("Codex", r.CodexAgents+message(" 中带 jand 标记的一段", " contains a marked jand section"))
 	}
-	row("安装记录", installRecordPath())
+	row(message("安装记录", "Install record"), installRecordPath())
 }
 
 // uninstall removes what jand placed on this machine. History is packed
@@ -113,11 +113,14 @@ func printFootprint(out io.Writer, cfg clientConfig, r installRecord) {
 func uninstall(args []string, in io.Reader, out, stderr io.Writer) int {
 	fs := flag.NewFlagSet("jand uninstall", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	yes := fs.Bool("yes", false, "do not ask; keep received files and archive history unless told otherwise")
-	noArchive := fs.Bool("no-archive", false, "do not pack the history first")
-	deleteReceived := fs.Bool("delete-received", false, "also delete the received files (they are archived first)")
-	dryRun := fs.Bool("dry-run", false, "only list what would be done")
+	yes := fs.Bool("yes", false, message("跳过交互确认，默认保留已收文件并备份历史", "do not ask; keep received files and archive history unless told otherwise"))
+	noArchive := fs.Bool("no-archive", false, message("跳过历史备份", "do not pack the history first"))
+	deleteReceived := fs.Bool("delete-received", false, message("同时删除已收文件（默认先备份）", "also delete the received files (they are archived first)"))
+	dryRun := fs.Bool("dry-run", false, message("只显示将要处理的文件", "only list what would be done"))
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
 		fmt.Fprintln(stderr, "usage: jand uninstall [--dry-run] [--yes] [--no-archive] [--delete-received]")
 		return 2
 	}
@@ -158,11 +161,11 @@ func uninstall(args []string, in io.Reader, out, stderr io.Writer) int {
 	settingsPath := claudeSettingsPath()
 	rules := claudeRulesPresent(settingsPath, rec.ClaudeRules)
 	if len(rules) > 0 {
-		modify = append(modify, fmt.Sprintf("%s：只删掉 %s，其他设置不动", settingsPath, strings.Join(rules, "、")))
+		modify = append(modify, fmt.Sprintf(message("%s：只删掉 %s，其他设置不动", "%s: remove the permission rules for %s"), settingsPath, strings.Join(rules, message("、", ", "))))
 	}
 	codex := firstSet(rec.CodexAgents, filepath.Join(home, ".codex", "AGENTS.md"))
 	if data, err := os.ReadFile(codex); err == nil && strings.Contains(string(data), codexBegin) {
-		modify = append(modify, codex+"：只删掉带 jand 标记的那一段")
+		modify = append(modify, codex+message("：只删掉带 jand 标记的那一段", ": remove the marked jand section"))
 	} else {
 		codex = ""
 	}
@@ -171,41 +174,41 @@ func uninstall(args []string, in io.Reader, out, stderr io.Writer) int {
 		received = "" // never offer to delete a home directory, one of its parents, or a root
 	}
 
-	fmt.Fprintln(out, "卸载 jand。以下内容会被处理：")
-	fmt.Fprintln(out, "删除：")
+	fmt.Fprintln(out, message("卸载 jand。以下内容会被处理：", "Uninstall jand. The following files are affected."))
+	fmt.Fprintln(out, message("删除：", "Remove:"))
 	for _, r := range remove {
 		fmt.Fprintf(out, "  %s\n", r)
 	}
 	if len(remove) == 0 {
-		fmt.Fprintln(out, "  （没有找到）")
+		fmt.Fprintln(out, message("  （没有找到）", "  (none found)"))
 	}
 	if len(modify) > 0 {
-		fmt.Fprintln(out, "修改：")
+		fmt.Fprintln(out, message("修改：", "Modify:"))
 		for _, m := range modify {
 			fmt.Fprintf(out, "  %s\n", m)
 		}
 	}
 	if received != "" {
-		fmt.Fprintf(out, "收到的文件：%s（%d 个文件，是你的资料，默认保留）\n", received, countFiles(received))
+		fmt.Fprintf(out, message("收到的文件：%s（%d 个文件，是你的资料，默认保留）\n", "Received files: %s (%d files, kept by default)\n"), received, countFiles(received))
 	}
 	if ownToken != "" {
-		fmt.Fprintf(out, "保留：你自己提供的令牌文件 %s（不再需要的话请自行删除）\n", ownToken)
+		fmt.Fprintf(out, message("保留：你自己提供的令牌文件 %s（不再需要的话请自行删除）\n", "Keep your own token file: %s (remove it manually if you no longer need it)\n"), ownToken)
 	}
-	fmt.Fprintln(out, "客户端不写日志，Relay 上也不保存任何历史，所以没有别的地方要清理。")
+	fmt.Fprintln(out, message("客户端不写日志，Relay 上也不保存任何历史，所以没有别的地方要清理。", "The client does not write logs. The relay does not retain chat history."))
 	if *dryRun {
 		return 0
 	}
 
 	delReceived := received != "" && *deleteReceived
 	if received != "" && !p.yes {
-		delReceived = p.confirm("也删除收到的文件吗？（删除前会一起打进备份包）", false)
+		delReceived = p.confirm(message("也删除收到的文件吗？（删除前会一起打进备份包）", "Remove received files too? If you create a backup, it will include these files."), false)
 	}
 	archive := ""
-	if !*noArchive && (p.yes || p.confirm("先把历史（对话记录、页面、配置、流程）打包备份吗？不含密钥和令牌", true)) {
+	if !*noArchive && (p.yes || p.confirm(message("先把历史（对话记录、页面、配置、流程）打包备份吗？不含密钥和令牌", "Archive your history (transcripts, pages, configuration, and workflows) first? The archive excludes keys and tokens."), true)) {
 		archive = filepath.Join(home, "jand-history-"+time.Now().Format("20060102-150405")+".tar.gz")
 	}
-	if !p.yes && !p.confirm("确认卸载？", false) {
-		fmt.Fprintln(out, "已取消，什么都没改。")
+	if !p.yes && !p.confirm(message("确认卸载？", "Proceed with uninstall?"), false) {
+		fmt.Fprintln(out, message("已取消，什么都没改。", "Canceled. No files were changed."))
 		return 0
 	}
 
@@ -216,49 +219,49 @@ func uninstall(args []string, in io.Reader, out, stderr io.Writer) int {
 		}
 		n, err := packHistory(archive, jandHome, extra)
 		if err != nil {
-			fmt.Fprintf(stderr, "✗ 打包失败，已停止，什么都没删：%v\n", err)
+			fmt.Fprintf(stderr, message("✗ 打包失败，已停止，什么都没删：%v\n", "✗ Archive failed. No files were deleted: %v\n"), err)
 			return 1
 		}
-		fmt.Fprintf(out, "✓ 历史已打包：%s（%d 个文件）\n", archive, n)
+		fmt.Fprintf(out, message("✓ 历史已打包：%s（%d 个文件）\n", "✓ History archived to %s (%d files)\n"), archive, n)
 	}
 	failed := false
 	step := func(what string, err error) {
 		if err != nil {
 			failed = true
-			fmt.Fprintf(stderr, "✗ %s：%v\n", what, err)
+			fmt.Fprintf(stderr, message("✗ %s：%v\n", "✗ %s: %v\n"), what, err)
 			return
 		}
 		fmt.Fprintf(out, "✓ %s\n", what)
 	}
 	if len(rules) > 0 {
-		step("已从 Claude Code 设置中删除放行规则", removeClaudeRules(settingsPath, rules, rec.ClaudeSettingsCreated))
+		step(message("已从 Claude Code 设置中删除放行规则", "Removed jand permissions from Claude Code"), removeClaudeRules(settingsPath, rules, rec.ClaudeSettingsCreated))
 	}
 	if codex != "" {
-		step("已从 "+codex+" 删除 jand 那一段", removeCodexNote(codex))
+		step(fmt.Sprintf(message("已从 %s 删除 jand 那一段", "Removed the marked jand section from %s"), codex), removeCodexNote(codex))
 	}
 	for _, r := range remove {
 		if r == program {
 			continue // last, below
 		}
-		step("已删除 "+r, os.RemoveAll(r))
+		step(message("已删除 ", "Removed ")+r, os.RemoveAll(r))
 	}
 	if delReceived {
-		step("已删除收到的文件 "+received, os.RemoveAll(received))
+		step(message("已删除收到的文件 ", "Removed received files in ")+received, os.RemoveAll(received))
 	}
 	if entries, err := os.ReadDir(jandHome); err == nil && len(entries) == 0 {
 		os.Remove(jandHome)
 	}
 	if program != "" && exists(program) {
 		if runtime.GOOS == "windows" {
-			fmt.Fprintf(out, "! Windows 上程序不能删除正在运行的自己：请手动删除 %s，并从用户 PATH 中去掉 %s。\n", program, filepath.Dir(program))
+			fmt.Fprintf(out, message("! Windows 上程序不能删除正在运行的自己：请手动删除 %s，并从用户 PATH 中去掉 %s。\n", "! On Windows, delete the running program %s manually and remove %s from your user PATH.\n"), program, filepath.Dir(program))
 		} else {
-			step("已删除程序 "+program, os.Remove(program))
+			step(message("已删除程序 ", "Removed program ")+program, os.Remove(program))
 		}
 	}
 	if failed {
 		return 1
 	}
-	fmt.Fprintln(out, "卸载完成。")
+	fmt.Fprintln(out, message("卸载完成。", "Uninstall complete."))
 	return 0
 }
 
@@ -403,16 +406,17 @@ func versionCommand(ctx context.Context, args []string, out, stderr io.Writer) i
 		return 2
 	}
 	fmt.Fprintf(out, "jand %s\n", version)
-	fmt.Fprintf(out, "  程序    %s\n", selfPath())
+	fmt.Fprintf(out, message("  发行版  %s\n", "  Edition  %s\n"), edition)
+	fmt.Fprintf(out, message("  程序    %s\n", "  Program  %s\n"), selfPath())
 	cfg, err := loadClientConfig()
 	if err != nil {
-		fmt.Fprintf(out, "  配置    %s（读取失败：%v）\n", clientConfigPath(), err)
+		fmt.Fprintf(out, message("  配置    %s（读取失败：%v）\n", "  Config   %s (read failed: %v)\n"), clientConfigPath(), err)
 		return 0
 	}
 	relay, source := cfg.relayURL("", false)
-	fmt.Fprintf(out, "  配置    %s\n", clientConfigPath())
+	fmt.Fprintf(out, message("  配置    %s\n", "  Config   %s\n"), clientConfigPath())
 	if source == "default" {
-		fmt.Fprintf(out, "  Relay   未配置（运行 jand setup）\n")
+		fmt.Fprintf(out, message("  Relay   %s（内置默认值）\n", "  Relay    %s (built-in default)\n"), relay)
 		return 0
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -420,17 +424,17 @@ func versionCommand(ctx context.Context, args []string, out, stderr io.Writer) i
 	h, err := checkRelay(ctx, relay)
 	switch {
 	case err != nil:
-		fmt.Fprintf(out, "  Relay   %s：连不上（%v）\n", relay, err)
+		fmt.Fprintf(out, message("  Relay   %s：连不上（%v）\n", "  Relay    %s is unreachable (%v)\n"), relay, err)
 	case h.Version == "":
-		fmt.Fprintf(out, "  Relay   %s：可用，版本早于 0.4.1（不报告版本号）；对话可能不兼容\n", relay)
-	case minor(h.Version) != minor(version):
-		fmt.Fprintf(out, "  Relay   %s：%s。交接兼容；对话协议不同系列，可能不兼容\n", relay, h.Version)
+		fmt.Fprintf(out, message("  Relay   %s：可用，版本早于 0.4.1（不报告版本号）；对话可能不兼容\n", "  Relay    %s predates 0.4.1 and does not report its version. Chat may be incompatible.\n"), relay)
+	case !h.chatCompatible():
+		fmt.Fprintf(out, message("  Relay   %s：%s。未能确认该中继支持全部对话功能。\n", "  Relay    %s runs %s. Full chat compatibility could not be confirmed.\n"), relay, h.Version)
 	default:
-		access := "不需要访问令牌"
+		access := message("不需要访问令牌", "no access token required")
 		if h.Access {
-			access = "需要访问令牌"
+			access = message("需要访问令牌", "access token required")
 		}
-		fmt.Fprintf(out, "  Relay   %s：%s，兼容（%s）\n", relay, h.Version, access)
+		fmt.Fprintf(out, message("  Relay   %s：%s，兼容（%s）\n", "  Relay    %s runs %s, compatible (%s)\n"), relay, h.Version, access)
 	}
 	return 0
 }

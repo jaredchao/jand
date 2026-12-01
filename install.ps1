@@ -1,77 +1,79 @@
-# jand installer for Windows (PowerShell 5.1 or later).
-#
-#   irm https://raw.githubusercontent.com/jaredchao/jand/main/install.ps1 | iex
-#
-# Downloads the Windows release archive from GitHub, checks it against the
-# release's SHA256SUMS.txt, installs jand.exe for the current user, adds it
-# to the user PATH, and runs "jand setup".
-#
-# Environment:
-#   JAND_VERSION      a release tag such as v0.6.0 (default: the newest release)
-#   JAND_INSTALL_DIR  where to put jand.exe (default: %LOCALAPPDATA%\Programs\jand)
-#   JAND_NO_SETUP=1   install only; do not run jand setup
+# Install jand for the current Windows user. Requires PowerShell 5.1 or later.
+# JAND_INSTALL_DIR changes the destination; JAND_NO_SETUP=1 skips setup.
+# The repository installer supports JAND_VERSION for older GitHub releases.
+# Site installers pin an edition and version on the site that serves them.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-
+$siteBase = ''
+$siteVersion = ''
+$edition = 'cn'
 $repo = 'jaredchao/jand'
 $fallbackVersion = 'v0.6.0'
+
+function Localized([string]$Chinese, [string]$English) {
+    if ($edition -eq 'global') { return $English }
+    return $Chinese
+}
+
 $dir = if ($env:JAND_INSTALL_DIR) { $env:JAND_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\jand' }
 if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64') {
-    throw "安装失败：目前只有 windows-amd64 的发行包，本机是 $($env:PROCESSOR_ARCHITECTURE)"
+    throw (Localized "目前只有 windows-amd64 发行包，本机架构为 $env:PROCESSOR_ARCHITECTURE" "Only Windows x64 is supported. Detected $env:PROCESSOR_ARCHITECTURE.")
 }
 
-$tag = $env:JAND_VERSION
-if (-not $tag) {
-    # Every release so far is a prerelease, which /releases/latest skips.
-    try {
-        $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases?per_page=1" -Headers @{ 'User-Agent' = 'jand-installer' }
-        $tag = @($releases)[0].tag_name
-    } catch {
-        Write-Warning "无法查询 GitHub 最新版本：$($_.Exception.Message)"
-    }
+if ($siteBase) {
+    $version = $siteVersion
+    $base = $siteBase
+} else {
+    $tag = $env:JAND_VERSION
     if (-not $tag) {
-        $tag = $fallbackVersion
-        Write-Warning "无法确认最新版本；改用安装脚本对应的已发布版本 $tag。可用 JAND_VERSION 指定其他版本。"
+        try {
+            $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases?per_page=1" -Headers @{ 'User-Agent' = 'jand-installer' }
+            $tag = @($releases)[0].tag_name
+        } catch {
+            Write-Warning (Localized "无法查询 GitHub 最新版本：$($_.Exception.Message)" "GitHub version lookup failed: $($_.Exception.Message)")
+        }
+        if (-not $tag) {
+            $tag = $fallbackVersion
+            Write-Warning (Localized "使用已发布的 ${tag}。可用 JAND_VERSION 指定版本。" "Using ${tag}. Set JAND_VERSION to select a release.")
+        }
     }
+    $version = $tag -replace '^v', ''
+    $base = "https://github.com/$repo/releases/download/$tag"
 }
-$version = $tag -replace '^v', ''
 $name = "jand-$version-windows-amd64"
-$base = "https://github.com/$repo/releases/download/$tag"
-
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("jand-" + [Guid]::NewGuid())
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
-    Write-Host "下载 jand $version（windows-amd64）……"
+    Write-Host (Localized "下载 jand ${version}（windows-amd64）……" "Downloading jand $version for windows-amd64...")
     Invoke-WebRequest -Uri "$base/$name.zip" -OutFile "$tmp\$name.zip" -UseBasicParsing
     Invoke-WebRequest -Uri "$base/SHA256SUMS.txt" -OutFile "$tmp\SHA256SUMS.txt" -UseBasicParsing
 
-    $want = (Get-Content "$tmp\SHA256SUMS.txt" | Where-Object { ($_ -split '\s+')[1] -eq "$name.zip" } | ForEach-Object { ($_ -split '\s+')[0] }) | Select-Object -First 1
-    if (-not $want) { throw "安装失败：校验文件里没有 $name.zip" }
+    $want = @(Get-Content "$tmp\SHA256SUMS.txt" | Where-Object { ($_ -split '\s+')[1] -eq "$name.zip" } | ForEach-Object { ($_ -split '\s+')[0] })
+    if ($want.Count -ne 1) { throw (Localized "校验清单缺少 $name.zip 或条目重复" "Expected exactly one checksum entry for $name.zip.") }
     $got = (Get-FileHash -Algorithm SHA256 "$tmp\$name.zip").Hash.ToLower()
-    if ($want -ne $got) { throw "安装失败：校验不一致，下载的文件可能损坏或被替换（期望 $want，实际 $got）" }
-    Write-Host "校验通过（SHA-256 $got）"
+    if ($want[0] -ne $got) { throw (Localized "校验不一致（期望 $($want[0])，实际 $got）" "Checksum mismatch (expected $($want[0]), got $got).") }
+    Write-Host (Localized "校验通过（SHA-256 $got）" "Verified SHA-256 $got.")
 
-    Expand-Archive -Path "$tmp\$name.zip" -DestinationPath $tmp -Force
+    Expand-Archive -Path "$tmp\$name.zip" -DestinationPath $tmp
     $exe = Join-Path $tmp "$name\jand.exe"
-    if (-not (Test-Path $exe)) { throw '安装失败：压缩包里没有 jand.exe' }
+    if (-not (Test-Path $exe -PathType Leaf)) { throw (Localized '压缩包里没有 jand.exe' 'The archive does not contain jand.exe.') }
     New-Item -ItemType Directory -Path $dir -Force | Out-Null
     Copy-Item $exe (Join-Path $dir 'jand.exe') -Force
 } finally {
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 }
 $jand = Join-Path $dir 'jand.exe'
-Write-Host "已安装到 $jand（$(& $jand --version)）"
+$actual = & $jand --version
+Write-Host (Localized "已安装到 ${jand}（${actual}）" "Installed ${jand}, version ${actual}.")
 
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 if (-not (($userPath -split ';') -contains $dir)) {
     [Environment]::SetEnvironmentVariable('Path', ($(if ($userPath) { "$userPath;" } else { '' }) + $dir), 'User')
-    Write-Host "已把 $dir 加入用户 PATH；新开的终端里可以直接用 jand。"
+    Write-Host (Localized "已把 $dir 加入用户 PATH；新开的终端里可以直接用 jand。" "Added $dir to the user PATH. Open a new terminal to use jand.")
 }
 $env:Path = "$env:Path;$dir"
-
 if ($env:JAND_NO_SETUP -eq '1' -or -not ((& $jand help) -match 'jand setup')) {
-    Write-Host '接下来运行：jand setup'
+    Write-Host (Localized '接下来运行：jand setup' 'Next, run: jand setup')
 } else {
-    Write-Host ''
     & $jand setup
 }

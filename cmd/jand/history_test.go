@@ -62,7 +62,7 @@ func TestLogFollowStopsWhenChatEnds(t *testing.T) {
 	f.Close()
 	select {
 	case code := <-done:
-		if code != 0 || strings.Count(out.String(), "hello") != 1 || !strings.Contains(out.String(), "closed the chat") {
+		if code != 0 || strings.Count(out.String(), "hello") != 1 || !strings.Contains(out.String(), message("结束了对话", "closed the chat")) {
 			t.Fatalf("code %d, output %q %q", code, out.String(), stderr.String())
 		}
 	case <-ctx.Done():
@@ -232,7 +232,7 @@ func TestViewMarksPlannedAndAutomaticGoals(t *testing.T) {
 	for _, l := range lines {
 		printLine(&out, "guest", l)
 	}
-	if !strings.Contains(out.String(), "plan of 2 more goals, advance 5m") || !strings.Contains(out.String(), "took plan goal 2 without asking again") {
+	if !strings.Contains(out.String(), message("附计划 2 个后续目标", "plan of 2 more goals, advance 5m")) || !strings.Contains(out.String(), message("推进到计划中的目标 2", "took plan goal 2 without asking again")) {
 		t.Fatalf("log: %s", out.String())
 	}
 }

@@ -112,10 +112,11 @@ def archive(folder, target, windows=False):
             output.add(folder, arcname=folder.name)
 
 
-def agent_doc(windows, relay):
+def agent_doc(windows, relay, edition="cn"):
     """Render docs/AGENT.md for one platform: the Agent-facing counterpart to QUICKSTART."""
     exe = r".\jand.exe" if windows else "./jand"
-    text = (ROOT / "docs/AGENT.md").read_text(encoding="utf-8")
+    filename = "AGENT.en.md" if edition == "global" else "AGENT.md"
+    text = (ROOT / "docs" / filename).read_text(encoding="utf-8")
     text = re.sub(r"<!-- packaging-note-start -->.*?<!-- packaging-note-end -->\n\n?", "", text, flags=re.DOTALL)
     # A package serves any agent: keep both ways of waiting and the package-only notes, drop the markers.
     text = re.sub(r"^<!-- (mode:\w+|/mode|release-only|/release-only|topic:[\w-]+) -->\n", "", text, flags=re.MULTILINE)
@@ -125,19 +126,51 @@ def agent_doc(windows, relay):
     return text
 
 
-def quickstart(windows, relay, signed=False, notarized=False):
+def quickstart(windows, relay, signed=False, notarized=False, edition="cn", default_relay=None):
     """The page a person reads first: set up once, then talk to your agent."""
     exe = r".\jand.exe" if windows else "./jand"
+    # Preserve --relay for custom guide URLs without claiming a different built-in default.
+    setup_args = "setup" if default_relay in (None, relay) else f"setup --relay {relay}"
+    if edition == "global":
+        if notarized:
+            signature = "This macOS binary is Developer ID signed and Apple notarized."
+        elif signed:
+            signature = "This macOS binary is Developer ID signed. Apple notarization was not performed."
+        else:
+            signature = "This binary has no publisher code signature or notarization."
+        return f"""# Get started with jand
+
+Use jand to send an encrypted task file to another machine or collaborate with another agent.
+
+## Set up your machine
+
+Open {"PowerShell" if windows else "a terminal"} in the extracted folder and run:
+
+```
+{exe} {setup_args}
+```
+
+For this package, use `{relay}` as the relay. Setup checks the connection, asks which agents you use, sets a receive directory, and verifies file delivery. Run setup again to change the settings. The public relay accepts new invites without an access token. To install on PATH, use the International installer on the Downloads page at `{default_relay or relay}/downloads/`.
+
+## Send, receive, or collaborate
+
+- To send, ask your agent to prepare a handoff, or run `{exe} send task.md`. Share the full one-time receive link privately with the recipient. It normally expires in 30 minutes.
+- To receive, give the full link to your agent. It selects the sender's relay, reads the packet, explains the requested work, and waits for your decision.
+- To collaborate, ask your agent to agree on a goal and send a chat invitation. Review the goal, permitted actions, and any workflow before joining.
+- Use `{exe} chat list` to find local conversations and `{exe} chat view <chat>` to view a transcript.
+
+Each handoff carries one file up to 10 MiB. The relay temporarily stores encrypted data in memory. If something goes wrong, check `{exe} config` and `{exe} version`. Read `{exe} help agent` for agent instructions and `jand-template.md` for a sample handoff. Run `{exe} uninstall` to review removal options.
+
+{signature} BUILD-INFO.json contains the packaged binary's SHA-256 and build information.
+"""
     shell = "PowerShell" if windows else "终端"
     another = "另开一个 PowerShell 窗口" if windows else "另开一个终端"
     if "203.0.113.10" in relay:
         relay_hint = "向搭建 Relay 的人要"
     else:
         relay_hint = f"这个包对应的 Relay 是 `{relay}`"
-    if windows:
-        path_note = "想在任何目录直接用 `jand`：运行仓库里的一行安装命令 `irm https://raw.githubusercontent.com/jaredchao/jand/main/install.ps1 | iex`，它会装好并加入 PATH。"
-    else:
-        path_note = "想在任何目录直接用 `jand`：`mkdir -p ~/.local/bin && cp jand ~/.local/bin/`（确保 `~/.local/bin` 在 PATH 上），然后再运行一次 `jand setup`。或者用一行安装命令 `curl -fsSL https://raw.githubusercontent.com/jaredchao/jand/main/install.sh | sh`。"
+    download_origin = default_relay or relay
+    path_note = f"要安装到 PATH，以后在任意目录使用 `jand`，打开 `{download_origin}/downloads/` 并选择国内版安装脚本。"
     if notarized:
         provenance = "本包的可执行文件已使用 Developer ID 签名并通过 Apple 公证。未做独立密码学审计。"
     elif signed:
@@ -153,7 +186,7 @@ jand 让你的 AI Agent 把任务安全地交给另一台机器上的 Agent，�
 在这个目录打开{shell}，运行：
 
 ```
-{exe} setup
+{exe} {setup_args}
 ```
 
 它会问你几件事：Relay 地址（{relay_hint}）、访问令牌（Relay 要求时才问）、你用哪些 Agent（推荐 Claude Code）。然后自动配好，并给自己发一个文件做测试。看到「可以用了」就完成了。以后想改，再运行一次就行。
@@ -189,6 +222,27 @@ jand 让你的 AI Agent 把任务安全地交给另一台机器上的 Agent，�
 """
 
 
+def write_installers(destination: Path, *, edition: str, version: str, origin: str):
+    """Pin the two site installers to this origin's verified edition directory."""
+    if edition not in {"cn", "global"} or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?", version):
+        raise ValueError("invalid installer edition or version")
+    if not re.fullmatch(r"https://[A-Za-z0-9.-]+(?::[0-9]+)?", origin):
+        raise ValueError("installer origin must be a bare HTTPS origin")
+    base = f"{origin}/downloads/jand/v{version}/{edition}"
+    destination.mkdir(parents=True, exist_ok=True)
+    for name, substitutions in {
+        "install.sh": {"site_base=''": f"site_base='{base}'", "site_version=''": f"site_version='{version}'", "edition='cn'": f"edition='{edition}'"},
+        "install.ps1": {"$siteBase = ''": f"$siteBase = '{base}'", "$siteVersion = ''": f"$siteVersion = '{version}'", "$edition = 'cn'": f"$edition = '{edition}'"},
+    }.items():
+        script = (ROOT / name).read_text(encoding="utf-8-sig")
+        for marker, value in substitutions.items():
+            if script.count(marker + "\n") != 1:
+                raise ValueError(f"missing or ambiguous installer setting: {marker}")
+            script = script.replace(marker + "\n", value + "\n")
+        # Windows PowerShell 5.1 reads local files as ANSI unless they have a BOM.
+        (destination / name).write_text(script, encoding="utf-8-sig" if name.endswith(".ps1") else "utf-8")
+
+
 def main():
     config_path = Path(os.environ.get("JAND_RELEASE_CONFIG", "~/.config/jand/release.json")).expanduser()
     saved = json.loads(config_path.read_text()) if config_path.exists() else {}
@@ -196,9 +250,10 @@ def main():
     if not isinstance(saved, dict) or set(saved) - allowed or any(not isinstance(v, str) or not v for v in saved.values()):
         raise ValueError("Invalid local release configuration; only non-secret signing/profile/keychain strings are allowed")
     parser = argparse.ArgumentParser()
-    parser.add_argument("--out", type=Path, default=ROOT / "dist" / "releases")
-    default_relay = re.search(r'const defaultRelay = "([^"]+)"', (ROOT / "cmd/jand/config.go").read_text()).group(1)
-    parser.add_argument("--relay", default=default_relay,
+    parser.add_argument("--out", type=Path, help="exact output directory for this edition")
+    parser.add_argument("--edition", choices=["cn", "global"],
+                        help="cn: Chinese and domestic relay; global: English and international relay")
+    parser.add_argument("--relay",
                         help="Relay shown in package guides; defaults to the client's built-in relay")
     parser.add_argument("--sign", default=os.environ.get("JAND_SIGN_IDENTITY", saved.get("sign_identity")),
                         help="Developer ID identity for macOS binaries; skipped when unset")
@@ -209,6 +264,10 @@ def main():
     parser.add_argument("--notary-keychain", default=os.environ.get("JAND_NOTARY_KEYCHAIN", saved.get("notary_keychain")),
                         help="explicit keychain containing the existing notary profile")
     args = parser.parse_args()
+    edition = args.edition or "cn"
+    relay_constant = "globalRelay" if edition == "global" else "domesticRelay"
+    default_relay = re.search(rf'^const {relay_constant} = "([^"]+)"', (ROOT / "cmd/jand/config.go").read_text(), re.MULTILINE).group(1)
+    args.relay = args.relay or default_relay
     url = urlsplit(args.relay)
     if url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password or url.query or url.fragment or url.path not in {"", "/"} or any(ch.isspace() for ch in args.relay):
         parser.error("--relay must be an http(s):// origin URL without credentials, path, query or fragment")
@@ -235,7 +294,11 @@ def main():
         if unknown:
             parser.error("unknown --targets: " + ", ".join(sorted(unknown)))
     version = re.search(r'const version = "([A-Za-z0-9.-]+)"', (ROOT / "cmd/jand/main.go").read_text()).group(1)
-    output = args.out.expanduser().resolve()
+    # The original make release command keeps its flat domestic output.
+    output = args.out or ROOT / "dist" / "releases"
+    if args.edition and not args.out:
+        output = output / args.edition
+    output = output.expanduser().resolve()
     output.mkdir(parents=True, exist_ok=True)
     modules = dependencies()
     goroot = run("go", "env", "GOROOT")
@@ -251,7 +314,7 @@ def main():
             folder.mkdir()
             binary = folder / ("jand.exe" if goos == "windows" else "jand")
             environment = dict(os.environ, GOOS=goos, GOARCH=goarch, CGO_ENABLED="0")
-            subprocess.run(["go", "build", "-trimpath", "-buildvcs=false", "-ldflags=-s -w", "-o", str(binary), "./cmd/jand"], cwd=ROOT, env=environment, check=True)
+            subprocess.run(["go", "build", "-trimpath", "-buildvcs=false", f"-ldflags=-s -w -X main.edition={edition}", "-o", str(binary), "./cmd/jand"], cwd=ROOT, env=environment, check=True)
             binary.chmod(0o755)
             signed = notarized = False
             if goos == "darwin" and args.sign:
@@ -260,12 +323,14 @@ def main():
                 if args.notary_profile:
                     notarize_macos(binary, args.notary_profile, args.notary_keychain)
                     notarized = True
-            (folder / "QUICKSTART.md").write_text(quickstart(goos == "windows", args.relay, signed, notarized))
-            (folder / "AGENT.md").write_text(agent_doc(goos == "windows", args.relay))
-            shutil.copyfile(ROOT / "docs/jand-template.md", folder / "jand-template.md")
+            (folder / "QUICKSTART.md").write_text(quickstart(goos == "windows", args.relay, signed, notarized, edition, default_relay))
+            (folder / "AGENT.md").write_text(agent_doc(goos == "windows", args.relay, edition))
+            template_name = "jand-template.en.md" if edition == "global" else "jand-template.md"
+            shutil.copyfile(ROOT / "docs" / template_name, folder / "jand-template.md")
             add_licenses(folder, modules, goroot)
             info = {"product": "jand", "version": version, "module": "github.com/jaredchao/jand", "source_revision": revision,
-                    "command": binary.name, "goos": goos, "goarch": goarch,
+                    "edition": edition, "language": "en" if edition == "global" else "zh-CN",
+                    "default_relay": default_relay, "command": binary.name, "goos": goos, "goarch": goarch,
                     "toolchain": toolchain, "cgo_enabled": False,
                     "binary_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
                     "dependencies": {k: v["Version"] for k, v in sorted(modules.items())},
@@ -281,18 +346,18 @@ def main():
         linux = [p for p in produced if "-linux-" in p.name]
         for path in linux:
             shutil.copyfile(path, kit / path.name)
-        for source in (ROOT / "deploy").iterdir():
-            if source.is_file():
-                if source.name == "INSTALL.md":
-                    (kit / source.name).write_text(source.read_text().replace("<版本>", version))
-                elif source.name in {"jand-relay.supervisor.conf", "nginx.conf.example", "Caddyfile.example", "relay.json.example"}:
-                    shutil.copyfile(source, kit / source.name)
+        install_doc = "INSTALL.en.md" if edition == "global" else "INSTALL.md"
+        deploy_guide = (ROOT / "deploy" / install_doc).read_text().replace("<版本>", version).replace("__VERSION__", version).replace("__RELAY_URL__", default_relay)
+        (kit / "INSTALL.md").write_text(deploy_guide)
+        for name in ["jand-relay.supervisor.conf", "nginx.conf.example", "Caddyfile.example", "relay.json.example"]:
+            shutil.copyfile(ROOT / "deploy" / name, kit / name)
         (kit / "SHA256SUMS.txt").write_text("".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in linux))
         deployment = output / (kit.name + ".zip")
         archive(kit, deployment, windows=True)
         produced.append(deployment)
         (output / "SHA256SUMS.txt").write_text("".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in produced))
-        (output / "部署与分发说明.md").write_text((ROOT / "deploy/INSTALL.md").read_text().replace("<版本>", version))
+        guide_name = "DEPLOYMENT.md" if edition == "global" else "部署与分发说明.md"
+        (output / guide_name).write_text(deploy_guide)
     print(f"Created {len(produced)} archives in {output}")
 
 

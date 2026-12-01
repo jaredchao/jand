@@ -39,7 +39,7 @@ Relay 的运行日志写入 Supervisor 配置中的 `stdout_logfile`。示例配
 
 **可选：配置文件（0.4.1 起）。** 需要调整超时、容量、对话预算或暂停后收尾消息上限时，把 [relay.json.example](relay.json.example) 复制为 `/etc/jand/relay.json`，按需删改（没写的字段保持默认值；拼错的字段名会让 Relay 拒绝启动，而不是被悄悄忽略），然后在 Supervisor 的 `command` 末尾加 `--config /etc/jand/relay.json`。命令行上的 `--listen`、`--max-sessions` 仍然优先于配置文件。上线前先运行 `jand relay --config /etc/jand/relay.json --print-config` 查看最终生效的值；启动日志也会记录所用的配置文件路径。不加 `--config` 时，行为与此前版本完全一致。
 
-**官方公共 Relay。** `jand.zhou-wei.com` 对公众开放。安装后应能直接发起交接和协作，无需另行索取令牌。部署或更新后，用未配置令牌的客户端通过公网创建一次邀请，确认 `/healthz` 返回 `access: false`。
+**官方公共 Relay。** `jand.zhou-wei.com` 和 `jand-global.zhou-wei.com` 对公众开放。安装后应能直接发起交接和协作，无需另行索取令牌。部署或更新后，用未配置令牌的客户端通过公网创建一次邀请，确认 `/healthz` 返回 `access: false`。
 
 **私有 Relay 可选：访问令牌（0.4.2 起）。** 不开启时，任何知道域名的人都能用这台 Relay 中转文件（内容仍是端到端加密的，Relay 看不到，但容量会被占用）。开启后，只有带令牌的一方才能**新建**交接或对话；领取、加入和对话中的消息都不需要令牌，所以只需把令牌发给会从这台 Relay 发东西的人，接收方拿到码照常能收。生成令牌并计算哈希：
 
@@ -114,4 +114,4 @@ python3 scripts/chat_smoke.py https://你的域名
 
 它在本机模拟双方，经公网 Relay 走完一遍：邀请、加入、后台 `recv` 被唤醒、消息类型与回复、先读再回、取代关系、双方完成后暂停、暂停后收尾消息、按示例流程 `review` 的对话、提出与接受新目标、关闭。最后由双方在各自设备用对应平台的 `jand` 包做一次真实交接或对话。
 
-**关于 Relay 地址**：公开发行版默认使用 `https://jand.zhou-wei.com`。用户首次运行 `jand setup` 时可接受该默认地址并写入本机配置；自建中继使用 `jand setup --relay https://你的域名`，也可以通过配置文件或 `JAND_RELAY` 覆盖。`scripts/release.py --relay` 只改变随包指南中的地址，不改变二进制内置默认值。部署示例里的监听地址和服务器示例地址仍需按实际环境填写。
+**关于 Relay 地址**：国内发行版默认使用 `https://jand.zhou-wei.com`，国际发行版默认使用 `https://jand-global.zhou-wei.com`。用户首次运行 `jand setup` 时可接受该默认地址并写入本机配置；自建中继使用 `jand setup --relay https://你的域名`，也可以通过配置文件或 `JAND_RELAY` 覆盖。用 `scripts/release.py --edition cn|global` 选择二进制和随包指南的默认语言与中继。独立的 `--relay` 参数仅调整指南。部署示例里的监听地址和服务器示例地址仍需按实际环境填写。

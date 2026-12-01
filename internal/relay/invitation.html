@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="{{.T "zh-Hans" "en"}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.T "jand 接收链接 · 让两边的 AI 直接对齐" "jand invitation"}}</title>
+<style>
+:root{
+  --bg:#fafafa;--surface:#ffffff;--subtle:#f4f4f5;--ink:#09090b;--muted:#63636e;
+  --line:rgba(9,9,11,.09);--line-strong:rgba(9,9,11,.16);
+  --accent:#0d9488;--accent-bright:#14b8a6;--accent-ink:#0f766e;--accent-soft:rgba(13,148,136,.09);
+  --amber:#c2410c;--amber-soft:rgba(234,88,12,.09);--code-bg:#f4f4f5;
+  --grid:rgba(9,9,11,.045);--inner:inset 0 1px 0 rgba(255,255,255,.85);
+  --shadow:0 24px 60px -12px rgba(9,9,11,.09),0 4px 14px -2px rgba(9,9,11,.04);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#09090b;--surface:#111114;--subtle:#18181b;--ink:#fafafa;--muted:#9898a6;
+  --line:rgba(255,255,255,.09);--line-strong:rgba(255,255,255,.17);
+  --accent:#2dd4bf;--accent-bright:#5eead4;--accent-ink:#5eead4;--accent-soft:rgba(45,212,191,.11);
+  --amber:#fb923c;--amber-soft:rgba(251,146,60,.12);--code-bg:#16161a;
+  --grid:rgba(255,255,255,.045);--inner:inset 0 1px 0 rgba(255,255,255,.06);
+  --shadow:0 28px 70px -12px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.05);
+}}
+*{box-sizing:border-box}
+body{
+  margin:0;min-height:100vh;color:var(--ink);background:var(--bg);
+  font:15px/1.68 -apple-system,BlinkMacSystemFont,"Inter","PingFang SC","Hiragino Sans GB","Segoe UI","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background-image:linear-gradient(to right,var(--grid) 1px,transparent 1px),linear-gradient(to bottom,var(--grid) 1px,transparent 1px);
+  background-size:44px 44px;
+  -webkit-mask-image:radial-gradient(ellipse 80% 55% at 50% 0%,#000 35%,transparent 100%);
+  mask-image:radial-gradient(ellipse 80% 55% at 50% 0%,#000 35%,transparent 100%);
+}
+main{max-width:700px;margin:0 auto;padding:40px 18px 56px}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+.brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-weight:800;font-size:18px;letter-spacing:-.02em}
+.logo{width:26px;height:26px}
+.logo path{fill:none;stroke-width:13;stroke-linecap:square}
+.logo-ink{stroke:var(--ink)}.logo-accent{stroke:var(--accent)}
+.badge{
+  display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:650;
+  color:var(--accent-ink);background:var(--surface);border:1px solid var(--line-strong);
+  padding:5px 12px;border-radius:999px;
+}
+.badge::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.hero{background:var(--surface);border:1px solid var(--line-strong);border-radius:20px;padding:28px;box-shadow:var(--shadow),var(--inner)}
+h1{font-size:clamp(22px,4vw,28px);line-height:1.2;letter-spacing:-.03em;margin:0 0 8px}
+.lead{margin:0 0 20px;color:var(--muted);font-size:14.5px}
+.notice{display:none;background:var(--amber-soft);color:var(--amber);border:1px solid color-mix(in srgb,var(--amber) 25%,transparent);border-radius:10px;padding:10px 14px;font-size:13px;font-weight:600;margin-bottom:16px}
+.tabs{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:11px;background:var(--subtle);border:1px solid var(--line);margin-bottom:14px}
+.tab{
+  appearance:none;border:none;background:transparent;color:var(--muted);
+  padding:7px 13px;border-radius:8px;font-family:inherit;font-size:12.5px;font-weight:600;line-height:1.2;cursor:pointer;transition:.15s;
+}
+.tab:hover{color:var(--ink)}
+.tab.active{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.prompt-box{
+  background:var(--code-bg);border:1px solid var(--line-strong);border-radius:12px;
+  padding:14px 16px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:13px;line-height:1.68;word-break:break-all;margin-bottom:16px;white-space:pre-wrap;
+}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{
+  appearance:none;border:1px solid transparent;border-radius:10px;padding:11px 20px;
+  font-family:inherit;font-size:14px;font-weight:650;line-height:1.2;cursor:pointer;transition:transform .12s,opacity .15s,border-color .15s;
+  display:inline-flex;align-items:center;gap:8px;
+}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:linear-gradient(180deg,var(--accent-bright),var(--accent));color:#fff;box-shadow:0 8px 20px -6px rgba(13,148,136,.4)}
+@media (prefers-color-scheme:dark){.btn-primary{color:#042f2e;font-weight:750}}
+.btn-secondary{background:var(--surface);color:var(--ink);border-color:var(--line-strong)}
+.btn-secondary:hover,.btn-primary:hover{opacity:.93}
+.btn:disabled{opacity:.5;cursor:default}
+.copy-status{margin:8px 0 0;color:var(--muted);font-size:13px}
+.copy-status:empty{display:none}
+.trust{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}
+.trust-item{background:var(--subtle);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.trust-item b{display:block;font-size:13px;margin-bottom:3px;color:var(--ink)}
+.trust-item span{display:block;font-size:12px;color:var(--muted);line-height:1.5}
+.more{margin-top:16px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:15px 20px}
+details summary{cursor:pointer;font-weight:650;font-size:14px;color:var(--ink);list-style:none;display:flex;align-items:center;justify-content:space-between}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"▾";font-size:12px;font-weight:600;color:var(--muted)}
+details[open] summary::after{content:"▴"}
+.more-body{margin-top:14px;padding-top:14px;border-top:1px solid var(--line);font-size:13.5px;color:var(--muted)}
+.more-body p{margin:0 0 10px}
+pre{margin:0 0 12px;background:var(--code-bg);border:1px solid var(--line);border-radius:10px;padding:11px 13px;overflow-x:auto;color:var(--ink)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+.more-body a{color:var(--accent-ink);font-weight:600}
+footer{margin-top:22px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:12.5px;color:var(--muted)}
+footer a{color:var(--muted);text-decoration:none}
+footer a:hover{color:var(--ink)}
+@media (max-width:600px){
+  main{padding:22px 14px 40px}
+  .hero{padding:20px}
+  .trust{grid-template-columns:1fr}
+  .btn{width:100%;justify-content:center}
+  .tabs{display:flex;width:100%}
+  .tab{flex:1;text-align:center}
+}
+</style></head><body><main>
+<header class="top">
+  <a class="brand" href="https://github.com/jaredchao/jand" target="_blank" rel="noopener">
+    <svg class="logo" viewBox="0 0 160 160" aria-hidden="true"><path d="M56 28H39C30 28 23 35 23 44V116C23 125 30 132 39 132H56M104 28H121C130 28 137 35 137 44V116C137 125 130 132 121 132H104" class="logo-ink"/><path d="M60 80H93M84 62L103 80L84 98" class="logo-accent"/></svg>
+    <span>jand</span>
+  </a>
+  <span class="badge">{{.T "端到端加密 · 一次有效" "End-to-end encrypted · single use"}}</span>
+</header>
+
+<section class="hero">
+  <h1>{{.T "收到一份 AI 协作邀请" "You have a jand invitation"}}</h1>
+  <p class="lead">{{.T "有人通过 jand 给你发来了一个任务交接或协作邀请。点击下方按钮复制指令，直接粘贴给你的 AI Agent 即可。" "Someone sent you a handoff or an invitation to collaborate. Choose your AI tool, copy the prompt, and paste it into your agent."}}</p>
+  <div id="no-code" class="notice">{{.T "提示：当前地址栏没有检测到 # 后面的接收码，请确认你打开的是对方发来的完整链接。" "The receive code is missing. Open the full link you were sent, including the part after #."}}</div>
+
+  <div class="tabs" role="group" aria-label="{{.T "选择你的 AI 工具" "Choose your AI tool"}}">
+    <button class="tab active" type="button" aria-pressed="true" data-mode="general" data-prompt="{{.T "请帮我用 jand 接收这个协作邀请（如果本机还没装 jand，先帮我安装；解包后先给我看内容和目标，我同意后再决定是否加入）：" "Use jand to receive this invitation. If needed, help me install jand. Show me the contents and the goal, then wait for my approval before joining."}}">{{.T "Claude Code / Codex / 通用 AI" "Claude Code / Codex / other"}}</button>
+    <button class="tab" type="button" aria-pressed="false" data-mode="workbuddy" data-prompt="{{.T "用 jand 技能帮我接收这个链接，先告诉我对方发了什么、目标是什么，等我确认后再决定要不要加入：" "Use the jand skill to receive this handoff. Show me its contents and goal, then wait for my approval before joining."}}">{{.T "WorkBuddy 技能" "WorkBuddy skill"}}</button>
+    <button class="tab" type="button" aria-pressed="false" data-mode="dsh" data-prompt="{{.T "用 dsh-jand 插件接收这个协作链接，先把摘要和目标展示给我确认：" "Use the dsh-jand plugin to receive this invitation. Show me the summary and goal so I can decide whether to join."}}">{{.T "DSH 插件" "DSH plugin"}}</button>
+  </div>
+
+  <div id="prompt-box" data-placeholder="{{.T "<请替换为对方发来的完整 jand 接收链接>" "<replace with the full jand link you received>"}}" class="prompt-box">{{.T "把地址栏里的完整链接发给你的 AI，说「用 jand 收一下，先告诉我内容与目标，等我确认后再继续」。" "Give your agent the full link and ask it to use jand, show you the contents and goal, and wait for your approval."}}</div>
+
+  <div class="actions">
+    <button id="copy-prompt" data-success="{{.T "已复制指令，可以粘贴给你的 AI。" "Prompt copied. Paste it into your agent."}}" data-failure="{{.T "复制失败，请手动选中并复制上方指令。" "Copy failed. Select the prompt above and copy it manually."}}" class="btn btn-primary" type="button" disabled>{{.T "一键复制，粘贴给你的 AI" "Copy prompt for your agent"}}</button>
+    <button id="copy-link" data-success="{{.T "已复制完整链接。" "Link copied."}}" data-failure="{{.T "复制失败，请手动复制地址栏中的完整链接。" "Copy the full link from the address bar."}}" class="btn btn-secondary" type="button" disabled>{{.T "仅复制完整链接" "Copy link only"}}</button>
+  </div>
+  <p id="copy-status" class="copy-status" role="status"></p>
+
+  <div class="trust">
+    <div class="trust-item"><b>{{.T "不会自动干活" "You decide"}}</b><span>{{.T "你的 AI 只会先解包读给你听，你明确同意前什么都不会改。" "Your agent can open the handoff and explain it. It should ask before proceeding."}}</span></div>
+    <div class="trust-item"><b>{{.T "本机隐私不出门" "Private handoff"}}</b><span>{{.T "内容端到端加密，中继与本页都看不到，# 后的接收码不会发往服务器。" "The handoff is encrypted end to end. The receive code after # stays in your browser when you open this page."}}</span></div>
+    <div class="trust-item"><b>{{.T "链接一次有效" "One claim"}}</b><span>{{.T "默认有效期内仅可领取一次，不满意随时拒绝或关闭。" "The handoff can be claimed once before it expires. You can decline or close the chat."}}</span></div>
+  </div>
+</section>
+
+<section class="more">
+  <details>
+    <summary>{{.T "还没装 jand？" "Need to install jand?"}}</summary>
+    <div class="more-body">
+      <p><a href="/downloads/" target="_blank" rel="noopener noreferrer">{{.T "下载适用于 macOS、Windows 或 Linux 的 jand" "Download jand for macOS, Windows, or Linux"}}</a></p>
+    </div>
+  </details>
+</section>
+
+<footer>
+  <span>{{.T "jand 接收链接 · 人始终是授权方" "jand invitations"}}</span>
+  <span><a href="https://github.com/jaredchao/jand" target="_blank" rel="noopener">{{.T "GitHub 开源项目" "Project on GitHub"}}</a></span>
+</footer>
+</main>
+<script>{{.Script}}</script>
+</body></html>

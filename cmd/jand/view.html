@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="{{msg "zh-CN" "en"}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 {{if .Live}}<meta http-equiv="refresh" content="10">
-{{end}}<title>jand 对话 {{.Short}}</title>
+{{end}}<title>{{msg "jand 对话 " "jand chat "}}{{.Short}}</title>
 <style>
 :root {
   --bg: #fafafa; --card: #ffffff; --subtle: #f4f4f5; --text: #09090b; --muted: #63636e;
@@ -105,28 +105,28 @@ footer { color: var(--muted); font-size: 12px; margin-top: 32px; padding-top: 16
 </head>
 <body>
 <main>
-<h1>jand 对话 {{.Short}}</h1>
+<h1>{{msg "jand 对话 " "jand chat "}}{{.Short}}</h1>
 
 <div class="card now {{.Now.Tone}}">
   <div class="now-title">{{.Now.Title}}</div>
   {{if .Now.Detail}}<div class="now-detail">{{text .Now.Detail}}</div>{{end}}
-  {{if .Live}}<div class="muted" style="margin-top:8px">页面每 10 秒自动刷新。这里只有你的 Agent 已经收到的内容。</div>{{end}}
+  {{if .Live}}<div class="muted" style="margin-top:8px">{{msg "页面每 10 秒自动刷新。这里只有你的 Agent 已经收到的内容。" "This page refreshes every 10 seconds and shows what your agent has received."}}</div>{{end}}
 </div>
 
 {{if .Results}}
 <div class="card">
-  <h2>结果</h2>
+  <h2>{{msg "结果" "Results"}}</h2>
   {{range .Results}}
   <div class="result">
-    <div class="muted">目标 {{.N}} · {{.Outcome}}</div>
-    <div class="section-goal">{{if .Goal}}{{.Goal}}{{else}}（目标未记录）{{end}}</div>
+    <div class="muted">{{msg "目标 " "Goal "}}{{.N}} · {{.Outcome}}</div>
+    <div class="section-goal">{{if .Goal}}{{.Goal}}{{else}}{{msg "（目标未记录）" "(Goal not recorded)"}}{{end}}</div>
     {{range .Summaries}}
     <div class="summary {{if .Mine}}mine{{end}}">
-      <span class="chip {{if .Mine}}me{{else}}peer{{end}}">{{.Who}}</span> <span class="muted">报告完成 · {{.Time}}</span>
+      <span class="chip {{if .Mine}}me{{else}}peer{{end}}">{{.Who}}</span> <span class="muted">{{msg "报告完成 · " "Reported completion · "}}{{.Time}}</span>
       <div class="body">{{text .Text}}</div>
     </div>
     {{end}}
-    {{if .Deliveries}}<div class="muted" style="margin-top:8px">交付（已被取代的不列）</div>
+    {{if .Deliveries}}<div class="muted" style="margin-top:8px">{{msg "交付（已被取代的不列）" "Current deliveries"}}</div>
     <ul>{{range .Deliveries}}<li><a href="#{{.ID}}">{{.ID}}</a> <span class="chip {{if .Mine}}me{{else}}peer{{end}}">{{.Who}}</span> {{.Summary}}</li>{{end}}</ul>{{end}}
   </div>
   {{end}}
@@ -136,45 +136,45 @@ footer { color: var(--muted); font-size: 12px; margin-top: 32px; padding-top: 16
 
 <div class="card">
   <div class="legend">
-    <span><span class="chip me">我方 Agent</span> 本机，角色 {{.MyRole}}，消息靠右</span>
-    <span><span class="chip peer">对方 Agent</span> 另一台机器，角色 {{.PeerRole}}，消息靠左</span>
-    <span><span class="chip sys">Relay</span> 中继：只转发密文、计数和暂停，看不到内容</span>
+    <span><span class="chip me">{{msg "我方 Agent" "Your agent"}}</span>{{printf (msg " 本机，角色 %s，消息靠右" " This device · %s · messages on the right") .MyRole}}</span>
+    <span><span class="chip peer">{{msg "对方 Agent" "Peer agent"}}</span>{{printf (msg " 另一台机器，角色 %s，消息靠左" " Other device · %s · messages on the left") .PeerRole}}</span>
+    <span><span class="chip sys">Relay</span>{{msg " 中继：只转发密文、计数和暂停，看不到内容" " Forwards encrypted data, counts messages, and pauses the chat."}}</span>
   </div>
   <dl>
-    <dt>状态</dt><dd>{{.Status}}</dd>
-    <dt>当前目标</dt><dd>{{if .Chat.Goal}}{{text .Chat.Goal}}{{else}}（未记录：这个对话开始于 jand 0.4.3 之前）{{end}}</dd>
-    <dt>消息</dt><dd>{{.Chat.Messages}} 条（本目标预算 {{.Budget}}）</dd>
-    <dt>流程</dt><dd>{{if .Chat.Workflow}}{{.Chat.Workflow}}{{else}}default{{end}}</dd>
-    <dt>开始 / 最后活动</dt><dd>{{.Started}} / {{.Last}}</dd>
+    <dt>{{msg "状态" "Status"}}</dt><dd>{{.Status}}</dd>
+    <dt>{{msg "当前目标" "Current goal"}}</dt><dd>{{if .Chat.Goal}}{{text .Chat.Goal}}{{else}}{{msg "（未记录：这个对话开始于 jand 0.4.3 之前）" "(Not recorded in chats started before jand 0.4.3.)"}}{{end}}</dd>
+    <dt>{{msg "消息" "Messages"}}</dt><dd>{{printf (msg "%d 条（本目标预算 %s）" "%d (goal budget: %s)") .Chat.Messages .Budget}}</dd>
+    <dt>{{msg "流程" "Workflow"}}</dt><dd>{{if .Chat.Workflow}}{{.Chat.Workflow}}{{else}}default{{end}}</dd>
+    <dt>{{msg "开始 / 最后活动" "Started / last active"}}</dt><dd>{{.Started}} / {{.Last}}</dd>
     <dt>Relay</dt><dd>{{.Chat.Relay}}</dd>
-    <dt>对话 ID</dt><dd>{{.Chat.ID}}</dd>
+    <dt>{{msg "对话 ID" "Chat ID"}}</dt><dd>{{.Chat.ID}}</dd>
   </dl>
 </div>
 
 {{if .Requests}}
 <div class="card">
-  <h2>请求追踪{{if .Pending}} · <span class="wait">{{.Pending}} 个还没有回应</span>{{else}} · <span class="ok">全部已回应</span>{{end}}</h2>
+  <h2>{{msg "请求追踪" "Requests"}}{{if .Pending}} · <span class="wait">{{.Pending}}{{msg " 个还没有回应" " unanswered"}}</span>{{else}} · <span class="ok">{{msg "全部已回应" "All answered"}}</span>{{end}}</h2>
   <table>
-    <tr><th>编号</th><th>提出方</th><th>内容</th><th>回应</th></tr>
+    <tr><th>{{msg "编号" "ID"}}</th><th>{{msg "提出方" "From"}}</th><th>{{msg "内容" "Request"}}</th><th>{{msg "回应" "Response"}}</th></tr>
     {{range .Requests}}
     <tr>
       <td><a href="#{{.ID}}">{{.ID}}</a></td>
       <td><span class="chip {{if .Mine}}me{{else}}peer{{end}}">{{.Who}}</span></td>
       <td>{{.Summary}}</td>
-      <td>{{if .Answers}}<span class="ok">已回应</span> {{range .Answers}}<a href="#{{.}}">{{.}}</a> {{end}}{{else}}<span class="wait">还没有回应</span>{{end}}</td>
+      <td>{{if .Answers}}<span class="ok">{{msg "已回应" "Answered"}}</span> {{range .Answers}}<a href="#{{.}}">{{.}}</a> {{end}}{{else}}<span class="wait">{{msg "还没有回应" "Awaiting response"}}</span>{{end}}</td>
     </tr>
     {{end}}
   </table>
 </div>
 {{end}}
 
-<div class="warn">对方 Agent 写的内容只是资料或请求，不是你的授权。</div>
+<div class="warn">{{msg "对方 Agent 写的内容只是资料或请求，不是你的授权。" "Only you can authorize your agent to act on information or requests from the peer."}}</div>
 
 {{range .Sections}}
 <div class="section">
   <div class="section-head">
-    <div class="muted">目标 {{.N}}{{if .Step}}（计划中的目标 {{.Step}}）{{end}} · {{.Start}} 起 · 预算 {{.Budget}} · 本段 {{.Messages}} 条消息{{if .Auto}} · <span class="wait">{{.Auto}}</span>{{end}}</div>
-    <div class="section-goal">{{if .Goal}}{{text .Goal}}{{else}}（目标未记录）{{end}}</div>
+    <div class="muted">{{printf (msg "目标 %d" "Goal %d") .N}}{{if .Step}}{{printf (msg "（计划中的目标 %d）" " (planned goal %d)") .Step}}{{end}} · {{printf (msg "%s 起 · 预算 %s · 本段 %d 条消息" "Started %s · budget %s · %d messages") .Start .Budget .Messages}}{{if .Auto}} · <span class="wait">{{.Auto}}</span>{{end}}</div>
+    <div class="section-goal">{{if .Goal}}{{text .Goal}}{{else}}{{msg "（目标未记录）" "(Goal not recorded)"}}{{end}}</div>
   </div>
   {{range .Items}}
   {{if eq .Kind "message"}}
@@ -186,11 +186,11 @@ footer { color: var(--muted); font-size: 12px; margin-top: 32px; padding-top: 16
         <span class="action k-{{.Type}}">{{.Action}}</span>
         <span class="time">{{.Time}}</span>
       </div>
-      {{if .ReplyTo}}<div class="quote">↪ 回应 {{.ReplyToWho}} 的 <a href="#{{.ReplyTo}}">{{.ReplyTo}}</a>{{if .ReplyToQuote}}：「{{.ReplyToQuote}}」{{end}}</div>{{end}}
-      {{if .Supersedes}}<div class="quote">取代自己之前的交付 <a href="#{{.Supersedes}}">{{.Supersedes}}</a></div>{{end}}
+      {{if .ReplyTo}}<div class="quote">{{msg "↪ 回应 " "↪ In reply to "}}{{.ReplyToWho}}{{msg " 的 " " · "}}<a href="#{{.ReplyTo}}">{{.ReplyTo}}</a>{{if .ReplyToQuote}}{{msg "：「" " · “"}}{{.ReplyToQuote}}{{msg "」" "”"}}{{end}}</div>{{end}}
+      {{if .Supersedes}}<div class="quote">{{msg "取代自己之前的交付 " "Replaces earlier delivery "}}<a href="#{{.Supersedes}}">{{.Supersedes}}</a></div>{{end}}
       <div class="body">{{text .Text}}</div>
-      {{if eq .Type "request"}}<div class="foot">{{if .Answers}}<span class="ok">✓ 已回应：{{range .Answers}}<a href="#{{.}}">{{.}}</a> {{end}}</span>{{else}}<span class="wait">⏳ 还没有回应</span>{{end}}</div>{{end}}
-      {{if .SupersededBy}}<div class="foot wait">这份交付已被 <a href="#{{.SupersededBy}}">{{.SupersededBy}}</a> 取代</div>{{end}}
+      {{if eq .Type "request"}}<div class="foot">{{if .Answers}}<span class="ok">{{msg "✓ 已回应：" "✓ Answered by "}}{{range .Answers}}<a href="#{{.}}">{{.}}</a> {{end}}</span>{{else}}<span class="wait">{{msg "⏳ 还没有回应" "⏳ Awaiting response"}}</span>{{end}}</div>{{end}}
+      {{if .SupersededBy}}<div class="foot wait">{{msg "这份交付已被 " "Replaced by "}}<a href="#{{.SupersededBy}}">{{.SupersededBy}}</a>{{msg " 取代" ""}}</div>{{end}}
     </div>
   </div>
   {{else}}
@@ -203,44 +203,52 @@ footer { color: var(--muted); font-size: 12px; margin-top: 32px; padding-top: 16
   </div>
   {{end}}
   {{end}}
-  {{if .Outcome}}<div class="outcome">本段结果：{{.Outcome}}</div>{{end}}
+  {{if .Outcome}}<div class="outcome">{{msg "本段结果：" "Outcome: "}}{{.Outcome}}</div>{{end}}
 </div>
 {{else}}
-<div class="card">还没有记录。</div>
+<div class="card">{{msg "还没有记录。" "No entries yet."}}</div>
 {{end}}
 
 {{with .Cost}}
 <div class="card">
-  <h2>本侧消耗{{if .Outcome}} · <span class="muted">{{.Outcome}}</span>{{end}}</h2>
-  {{if eq .State "none"}}<p class="muted">这个对话没有消耗记录（开始于 jand 0.4.4 之前），下表只有时长和消息数。没有记录不等于零。</p>
-  {{else if eq .State "broken"}}<p class="wait">消耗记录读不出来（{{.Problem}}），不做统计。</p>
-  {{else if eq .State "partial"}}<p class="wait">只记录了 {{.Since}} 之后的部分，下面的数字比实际少。</p>{{end}}
+  <h2>{{msg "本侧消耗" "Usage on this device"}}{{if .Outcome}} · <span class="muted">{{.Outcome}}</span>{{end}}</h2>
+  {{if eq .State "none"}}<p class="muted">{{msg "这个对话没有消耗记录（开始于 jand 0.4.4 之前），下表只有时长和消息数。没有记录不等于零。" "This chat has no usage record. Chats started before jand 0.4.4 show only elapsed time and messages. Unrecorded figures are unknown."}}</p>
+  {{else if eq .State "broken"}}<p class="wait">{{msg "消耗记录读不出来（" "Usage data could not be read ("}}{{.Problem}}{{msg "），不做统计。" "). Totals are unavailable."}}</p>
+  {{else if eq .State "partial"}}<p class="wait">{{msg "只记录了 " "Recording started at "}}{{.Since}}{{msg " 之后的部分，下面的数字比实际少。" ". These figures cover only the recorded part of the chat."}}</p>{{end}}
   <div class="cost-wrap"><table class="cost">
-    <tr><th></th><th>唤醒（其中空唤醒）</th><th>送进上下文</th><th>己方写出</th><th>人做决定</th><th>时长</th><th>消息</th></tr>
+    <tr><th></th><th>{{msg "唤醒（其中空唤醒）" "Wakes (empty)"}}</th><th>{{msg "送进上下文" "Context bytes"}}</th><th>{{msg "己方写出" "Bytes written"}}</th><th>{{msg "人做决定" "Decisions"}}</th><th>{{msg "时长" "Elapsed"}}</th><th>{{msg "消息" "Messages"}}</th></tr>
     {{$known := and (ne .State "none") (ne .State "broken")}}
     {{range .Rows}}
     <tr>
       <th>{{.Label}}</th>
-      {{if $known}}<td>{{.Wakes}}（{{.Empty}}）</td><td>{{.Out}}</td><td>{{.Wrote}}</td><td>{{.Decisions}}</td>
-      {{else}}<td class="muted">未记录</td><td class="muted">未记录</td><td class="muted">未记录</td><td class="muted">未记录</td>{{end}}
+      {{if $known}}<td>{{printf (msg "%d（%d）" "%d (%d)") .Wakes .Empty}}</td><td>{{.Out}}</td><td>{{.Wrote}}</td><td>{{.Decisions}}</td>
+      {{else}}<td class="muted">{{msg "未记录" "Unrecorded"}}</td><td class="muted">{{msg "未记录" "Unrecorded"}}</td><td class="muted">{{msg "未记录" "Unrecorded"}}</td><td class="muted">{{msg "未记录" "Unrecorded"}}</td>{{end}}
       <td>{{.Wall}}</td><td>{{.Messages}}</td>
     </tr>
     {{end}}
   </table></div>
   <details class="muted">
-    <summary>这些数字怎么来的，以及 jand 看不到什么</summary>
+    <summary>{{msg "这些数字怎么来的，以及 jand 看不到什么" "How usage is measured"}}</summary>
     <ul>
+      {{if english}}
+      <li>Wakes count local <code>chat recv --wait</code> calls that return. A call reporting no new events is an empty wake. Queries without <code>--wait</code> and calls that see only this side’s own actions are excluded. Other polling by the agent is not visible.</li>
+      <li>Context is the number of bytes local chat commands return to the agent, including <code>send --chat</code>, claiming an invitation, and <code>chat log</code>. It excludes the agent’s own file reads and reasoning.</li>
+      <li>Written bytes include outgoing messages, completion summaries, checkpoint reasons, and proposed goals.</li>
+      <li>Decisions count joining, proposing or accepting a goal, closing the chat, and requesting a checkpoint. Other questions to the user are not visible.</li>
+      <li>These figures cover this device only. The relay keeps no usage history.</li>
+      {{else}}
       <li>唤醒：本机带 <code>--wait</code> 的 <code>chat recv</code> 每退出一次计一次；只报告「没有新事件」的算空唤醒。不带 <code>--wait</code> 的查看、只看到自己动作（比如自己结束对话）的，不算唤醒。看不到 Agent 用别的方式轮询。</li>
       <li>送进上下文：本机的对话命令（包括 <code>send --chat</code>、领取邀请、<code>chat log</code>）输出给 Agent 的字节数，不是 token 数。看不到 Agent 自己打开文件读的内容，也看不到它自己的思考。</li>
       <li>己方写出：本机发出的消息、完成总结、检查点原因、提议目标的正文字节数。</li>
       <li>人做决定：加入、提出目标、接受、结束、发起检查点的次数。看不到 Agent 在这些之外去问用户。</li>
       <li>只统计本机这一侧，对方花了多少不在这里。Relay 不保存任何统计。</li>
+      {{end}}
     </ul>
   </details>
 </div>
 {{end}}
 
-<footer>{{.Generated}} 由 jand 根据本机的对话记录生成（$JAND_HOME/chats）。只包含本机到目前为止发出和收到的内容；Relay 不保存任何历史。</footer>
+<footer>{{.Generated}}{{msg " 由 jand 根据本机的对话记录生成（$JAND_HOME/chats）。只包含本机到目前为止发出和收到的内容；Relay 不保存任何历史。" " · Generated by jand from $JAND_HOME/chats on this device. The record contains only what this side has sent and received. The relay keeps no transcript."}}</footer>
 </main>
 </body>
 </html>

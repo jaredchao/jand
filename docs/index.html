@@ -20,7 +20,7 @@
         <a class="brand" href="./" aria-current="page">
           <svg class="logo" viewBox="0 0 160 160" aria-hidden="true"><path d="M56 28H39C30 28 23 35 23 44V116C23 125 30 132 39 132H56M104 28H121C130 28 137 35 137 44V116C137 125 130 132 121 132H104" class="logo-ink"/><path d="M60 80H93M84 62L103 80L84 98" class="logo-accent"/></svg>
           <span>jand</span>
-          <span class="brand-ver">v0.6.0</span>
+          <span class="brand-ver">v0.6.1</span>
         </a>
         <div class="links">
           <a href="#scenarios">场景</a>
@@ -238,7 +238,7 @@
         <div class="start-grid">
           <article class="start-card">
             <h3>1. 直接发给你的 AI</h3>
-            <p class="say" id="ai-install-prompt">请帮我安装 jand：运行 <code>curl -fsSL https://raw.githubusercontent.com/jaredchao/jand/main/install.sh | JAND_NO_SETUP=1 sh</code>，然后运行 <code>jand setup --yes --agents claude --allow-claude</code>。装好后运行 <code>jand version</code> 给我看结果。</p>
+            <p class="say" id="ai-install-prompt">请帮我安装 jand：运行 <code>curl -fsSL https://jand.zhou-wei.com/downloads/install/cn/install.sh | JAND_NO_SETUP=1 sh</code>，然后运行 <code>jand setup --yes --agents claude --allow-claude</code>。装好后运行 <code>jand version</code> 给我看结果。</p>
             <p class="muted">收到别人发来的 jand 链接时更简单：直接把链接发给你的 AI，说「帮我装 jand 并先解包看看内容」。</p>
             <div class="card-foot">
               <button class="button small accent" type="button" id="copy-ai-prompt">一键复制给 AI</button>
@@ -248,15 +248,15 @@
             <h3>2. 终端手动装 / 单人试跑</h3>
             <p class="muted">macOS / Linux</p>
             <div class="cmd-block">
-              <pre><code>curl -fsSL https://raw.githubusercontent.com/jaredchao/jand/main/install.sh | sh</code></pre>
-              <button class="copy-mini" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/jaredchao/jand/main/install.sh | sh">复制</button>
+              <pre><code>curl -fsSL https://jand.zhou-wei.com/downloads/install/cn/install.sh | sh</code></pre>
+              <button class="copy-mini" type="button" data-copy="curl -fsSL https://jand.zhou-wei.com/downloads/install/cn/install.sh | sh">复制</button>
             </div>
             <p class="muted">Windows（PowerShell）</p>
             <div class="cmd-block">
-              <pre><code>irm https://raw.githubusercontent.com/jaredchao/jand/main/install.ps1 | iex</code></pre>
-              <button class="copy-mini" type="button" data-copy="irm https://raw.githubusercontent.com/jaredchao/jand/main/install.ps1 | iex">复制</button>
+              <pre><code>irm https://jand.zhou-wei.com/downloads/install/cn/install.ps1 | iex</code></pre>
+              <button class="copy-mini" type="button" data-copy="irm https://jand.zhou-wei.com/downloads/install/cn/install.ps1 | iex">复制</button>
             </div>
-            <p class="muted">访问 GitHub 不稳定时，可从备用下载源获取预编译包与校验清单。装好后运行 <code>jand demo</code>，在本机体验由两个模拟 Agent 完成的协作流程。<a href="https://jand.zhou-wei.com/downloads/index.json" target="_blank" rel="noopener">下载索引</a></p>
+            <p class="muted"><a href="https://jand.zhou-wei.com/downloads/">国内下载站</a>与<a href="https://jand-global.zhou-wei.com/downloads/">国际下载站</a>均提供中文和英文版的预编译包及校验清单。装好后运行 <code>jand demo</code>，在本机体验由两个模拟 Agent 完成的协作流程。<a href="https://jand.zhou-wei.com/downloads/index.json" target="_blank" rel="noopener">下载索引</a></p>
           </article>
           <article class="start-card">
             <h3>3. 公共中继与插件生态</h3>

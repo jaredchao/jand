@@ -11,6 +11,13 @@ import (
 	"github.com/jaredchao/jand/internal/transfer"
 )
 
+func setTestEdition(t *testing.T, value string) {
+	t.Helper()
+	saved := edition
+	edition = value
+	t.Cleanup(func() { edition = saved })
+}
+
 func TestSendHelpShowsCommandUsage(t *testing.T) {
 	for _, args := range [][]string{{"send", "--help"}, {"send", "-h"}, {"--json", "--help"}} {
 		var out, stderr bytes.Buffer
@@ -43,6 +50,7 @@ func TestDashLeadingCodeIsNotAFlag(t *testing.T) {
 }
 
 func TestQueuedGivesTheLink(t *testing.T) {
+	setTestEdition(t, "global")
 	var out, stderr bytes.Buffer
 	emitter(false, &out, &stderr)(transfer.Event{Event: "queued", Code: "C0DE", Relay: "https://relay.example.com",
 		Link: "https://relay.example.com/r#C0DE", ExpiresIn: 1800, Chat: "3323ff55ae57c7ea419a68f2e8de5f9c"})
@@ -108,7 +116,7 @@ func TestClientConfigPrecedence(t *testing.T) {
 		json.Unmarshal(out.Bytes(), &v)
 		return v
 	}
-	if v := show(); v["relay"] != "https://jand.zhou-wei.com" || v["relay_source"] != "default" {
+	if v := show(); v["relay"] != defaultRelay() || v["edition"] != edition || v["language"] != message("zh-CN", "en") || v["relay_source"] != "default" {
 		t.Fatalf("fresh installation default: %v", v)
 	}
 	os.WriteFile(home+"/config.json", []byte(`{"relay":"https://relay.example.com","chat":{"recv_wake":["request"],"default_budget":30}}`), 0600)
@@ -176,7 +184,7 @@ func TestAdvanceMode(t *testing.T) {
 	// A polling agent has ended its turn when the wait is over: nobody would
 	// take the step, so the wait becomes ask. auto needs no waking.
 	cfg.Chat.WakeMode = "poll"
-	if m, _ := advanceMode("5m", true, cfg, &stderr); m != "ask" || !strings.Contains(stderr.String(), "polls") {
+	if m, _ := advanceMode("5m", true, cfg, &stderr); m != "ask" || !strings.Contains(stderr.String(), message("轮询", "polls")) {
 		t.Fatalf("poll with a wait: %q %s", m, stderr.String())
 	}
 	if m, _ := advanceMode("auto", true, cfg, &stderr); m != "auto" {

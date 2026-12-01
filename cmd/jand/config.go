@@ -14,7 +14,23 @@ import (
 	"github.com/jaredchao/jand/internal/transfer"
 )
 
-const defaultRelay = "https://jand.zhou-wei.com"
+// edition is set by the release build with -X main.edition=cn or global.
+// An ordinary go build produces the domestic edition.
+var edition = "cn"
+
+const domesticRelay = "https://jand.zhou-wei.com"
+const globalRelay = "https://jand-global.zhou-wei.com"
+
+func international() bool { return edition == "global" }
+
+func message(zh, en string) string {
+	if international() {
+		return en
+	}
+	return zh
+}
+
+func defaultRelay() string { return message(domesticRelay, globalRelay) }
 
 // clientConfig is $JAND_HOME/config.json: this machine's defaults. It never
 // changes the protocol or what the peer sees; flags and environment
@@ -90,7 +106,7 @@ func (c clientConfig) relayURL(flagValue string, flagSet bool) (string, string) 
 	case c.Relay != "":
 		return c.Relay, "config"
 	}
-	return defaultRelay, "default"
+	return defaultRelay(), "default"
 }
 
 // accessToken applies the precedence JAND_ACCESS_TOKEN > config file > none.
@@ -135,6 +151,8 @@ func configCommand(args []string, out, stderr io.Writer) int {
 		return 2
 	}
 	view := map[string]any{
+		"edition":          edition,
+		"language":         message("zh-CN", "en"),
 		"access_token":     accessSource,
 		"config_file":      clientConfigPath(),
 		"state_dir":        transfer.DefaultStateDir(),

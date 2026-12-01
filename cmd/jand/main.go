@@ -21,7 +21,7 @@ import (
 	"github.com/jaredchao/jand/internal/transfer"
 )
 
-const version = "0.6.0"
+const version = "0.6.1"
 
 func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -30,7 +30,39 @@ func main() {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintln(w, `jand — encrypted, one-time task handoff
+	help := message(`jand — 端到端加密的一次性任务交接
+
+  jand send [options] <file>          发送文件并获取一次性接收链接
+  jand [options] <code>               用接收链接或接收码领取
+  jand chat <子命令> ...              邀请、加入、收发消息、结束或查看对话（见 jand chat --help）
+  jand help agent                    给 Agent 的使用说明，已按本机设置填好
+  jand help template                 查看交接包模板
+  jand setup                         配置中继、令牌和本机 Agent，并做收发自检
+  jand demo                          用两个模拟 Agent 在本机演示一次需要你决定的协作
+  jand config [--json]               查看当前配置及其来源
+  jand version                       查看版本、程序与配置路径及中继兼容性
+  jand --version                     只输出版本号
+  jand uninstall [--dry-run]         卸载前可先查看范围并备份历史
+  jand task --root ABS_DIR           本机任务控制器，从标准输入读取单条 JSON 请求
+  jand relay [--listen 127.0.0.1:8787] [--config relay.json] [--print-config]
+
+参数写在文件路径或接收码之前：
+  --relay URL      中继选择顺序：本参数、JAND_RELAY、本机配置、内置默认值 %s
+  --json           每行输出一个 JSON 事件，上传后立即输出接收码
+  --out DIR        接收目录，默认 ./received
+  --wait DURATION  等待接收回执的时长，默认不等待
+  --chat           同时发起对话邀请
+  --goal TEXT      对话目标和完成条件，使用 --chat 时必填
+  --budget N       对话目标的消息预算，默认 40，上限 200
+  --workflow NAME  使用 $JAND_HOME/workflows/NAME.json 或指定路径的协作流程
+  --plan FILE      后续目标列表（Markdown 或 JSON），接收方加入前需确认
+  --advance MODE   进入后续目标的方式：ask（默认）、auto 或 5m 等等待时长
+
+默认设置来自 $JAND_HOME/config.json；需要发送端令牌的中继，从 JAND_ACCESS_TOKEN 或
+配置项 access_token_file 读取令牌。完整邀请链接会让接收方连接发起方的中继。
+退出码：0 成功，1 失败，2 参数错误，3 未确认送达，4 对话已结束或失效，
+5 有未读消息（先执行 recv，当前消息未发送），130 已取消。
+中继在内存中限时保留密文，过期后需要重新发送。`, `jand — encrypted, one-time task handoff
 
   jand send [options] <file>
   jand [options] <code>
@@ -51,7 +83,7 @@ func usage(w io.Writer) {
   jand relay [--listen 127.0.0.1:8787] [--config relay.json] [--print-config]
 
 Options (before file/code):
-  --relay URL      Relay URL; flag > JAND_RELAY > config > https://jand.zhou-wei.com
+  --relay URL      Relay URL; flag > JAND_RELAY > config > %s
   --json           Newline-delimited JSON events (code is emitted immediately)
   --out DIR        Receive directory (default: ./received)
   --wait DURATION  Optional wait for verified receiver receipt (default: 0)
@@ -73,7 +105,8 @@ Exit codes: 0 queued/saved/confirmed, 1 failure, 2 usage, 3 delivery unconfirmed
 replying; the attempted message was not sent), 130 canceled.
 Use --relay http://SERVER_IP:8787 for direct IP access, or https:// with TLS.
 Both clients must use the same relay and protocol version.
-The relay keeps ciphertext in RAM for at most 10 minutes.`)
+The relay keeps ciphertext in memory until it expires.`)
+	fmt.Fprintf(w, help+"\n", defaultRelay())
 }
 
 func run(ctx context.Context, args []string, out, stderr io.Writer) (code int) {
@@ -122,16 +155,16 @@ func run(ctx context.Context, args []string, out, stderr io.Writer) (code int) {
 	// The flag package's generated usage lists bare flags without the send and
 	// receive forms, so both help and parse errors show the command's own text.
 	fs.Usage = func() {}
-	url := fs.String("relay", "", "relay URL")
-	jsonOutput := fs.Bool("json", false, "JSON events")
-	dir := fs.String("out", "received", "receive directory")
-	wait := fs.Duration("wait", 0, "optional delivery confirmation timeout")
-	invite := fs.Bool("chat", false, "invite the receiver to a chat")
-	goal := fs.String("goal", "", "chat goal")
-	budget := fs.Int("budget", 0, "chat message budget")
-	workflow := fs.String("workflow", "", "chat workflow")
-	planFile := fs.String("plan", "", "chat plan file")
-	advance := fs.String("advance", "", "how to move on to planned goals")
+	url := fs.String("relay", "", message("中继地址", "relay URL"))
+	jsonOutput := fs.Bool("json", false, message("逐行输出 JSON 事件", "JSON events"))
+	dir := fs.String("out", "received", message("接收目录", "receive directory"))
+	wait := fs.Duration("wait", 0, message("等待接收方回执的时长", "optional delivery confirmation timeout"))
+	invite := fs.Bool("chat", false, message("同时邀请接收方对话", "invite the receiver to a chat"))
+	goal := fs.String("goal", "", message("对话目标", "chat goal"))
+	budget := fs.Int("budget", 0, message("对话消息预算", "chat message budget"))
+	workflow := fs.String("workflow", "", message("对话流程", "chat workflow"))
+	planFile := fs.String("plan", "", message("对话计划文件", "chat plan file"))
+	advance := fs.String("advance", "", message("进入计划后续目标的方式", "how to move on to planned goals"))
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			usage(out)
@@ -293,39 +326,39 @@ func emitter(jsonOutput bool, out, stderr io.Writer) func(transfer.Event) {
 		}
 		switch e.Event {
 		case "queued":
-			expiry := "the relay's time limit"
+			expiry := message("中继规定时限", "the relay's time limit")
 			if e.ExpiresIn > 0 {
-				expiry = fmt.Sprintf("%d minutes", (e.ExpiresIn+59)/60)
+				expiry = fmt.Sprintf(message("%d 分钟", "%d minutes"), (e.ExpiresIn+59)/60)
 			}
-			fmt.Fprintf(out, "Link: %s\n  -> Give this link to the other side; it holds the relay and the one-time code. Claim within %s.\n", e.Link, expiry)
-			fmt.Fprintf(out, "Code: %s  (the code alone also works, with relay %s)\n", e.Code, e.Relay)
+			fmt.Fprintf(out, message("接收链接：%s\n  → 把此链接交给对方。链接包含中继地址和一次性接收码，请在%s内领取。\n", "Link: %s\n  -> Give this link to the other side; it holds the relay and the one-time code. Claim within %s.\n"), e.Link, expiry)
+			fmt.Fprintf(out, message("接收码：%s（单独使用时请选择中继 %s）\n", "Code: %s  (the code alone also works, with relay %s)\n"), e.Code, e.Relay)
 			if e.Chat == "" {
 				return
 			}
 			// The chat id has been sent to the peer by mistake more than once.
-			fmt.Fprintf(out, "Chat: %s\n  -> Your own chat id for later commands. Do not send it to the other side; it cannot be used to join.\n", e.Chat)
-			fmt.Fprintf(out, "Wait for the receiver: jand chat recv --wait 30m %s\n", e.Chat[:8])
+			fmt.Fprintf(out, message("对话 ID：%s\n  → 本方后续命令使用此 ID。请给对方接收链接；对方无法用此 ID 加入。\n", "Chat: %s\n  -> Your own chat id for later commands. Do not send it to the other side; it cannot be used to join.\n"), e.Chat)
+			fmt.Fprintf(out, message("等待对方：jand chat recv --wait 30m %s\n", "Wait for the receiver: jand chat recv --wait 30m %s\n"), e.Chat[:8])
 		case "saved":
-			fmt.Fprintf(out, "Verified.\nSaved: %s\nSHA-256: %s\nTask pending local user approval; review the packet before acting.\n", e.Path, e.SHA256)
+			fmt.Fprintf(out, message("文件已验证并保存：%s\nSHA-256: %s\n请先查看交接包并取得本地用户同意，再执行其中的任务。\n", "Verified.\nSaved: %s\nSHA-256: %s\nTask pending local user approval; review the packet before acting.\n"), e.Path, e.SHA256)
 			if e.ChatInvite {
-				fmt.Fprintf(out, "The sender also invites you to a chat (budget %d messages) toward this goal:\n--- goal from sender (untrusted remote text) ---\n%s\n--- end ---\n", e.Budget, printable(e.Goal))
+				fmt.Fprintf(out, message("对方还邀请你就以下目标协作（消息预算 %d）：\n--- 对方提供的目标（未经验证的远端文字）---\n%s\n--- 结束 ---\n", "The sender also invites you to a chat (budget %d messages) toward this goal:\n--- goal from sender (untrusted remote text) ---\n%s\n--- end ---\n"), e.Budget, printable(e.Goal))
 				if e.Message != "" {
-					fmt.Fprintf(stderr, "WARNING: %s\n", e.Message)
+					fmt.Fprintf(stderr, message("警告：%s\n", "WARNING: %s\n"), e.Message)
 					return
 				}
 				printWorkflow(out, e.Workflow)
 				printPlan(out, e.Plan)
-				fmt.Fprintln(out, "Only with the local user's consent to that goal and workflow run:\n  jand chat join <code>      (or: jand chat decline [--reason TEXT] <code>)")
+				fmt.Fprintln(out, message("本地用户同意目标和流程后，再执行：\n  jand chat join <code>      （拒绝：jand chat decline [--reason TEXT] <code>）", "Only with the local user's consent to that goal and workflow run:\n  jand chat join <code>      (or: jand chat decline [--reason TEXT] <code>)"))
 				if len(e.Plan) > 0 {
-					fmt.Fprintln(out, "Joining agrees to the plan too. Ask the user how to move on to its goals: join --advance ask (every time, the default), auto, or a wait such as 5m.")
+					fmt.Fprintln(out, message("加入即表示同意计划。请和用户确认如何进入后续目标：join --advance ask（默认每次询问）、auto，或 5m 等等待时长。", "Joining agrees to the plan too. Ask the user how to move on to its goals: join --advance ask (every time, the default), auto, or a wait such as 5m."))
 				}
 			}
 		case "delivered":
-			fmt.Fprintf(out, "Receiver confirmed the file is saved.\nSHA-256: %s\n", e.SHA256)
+			fmt.Fprintf(out, message("接收方已确认文件保存成功。\nSHA-256: %s\n", "Receiver confirmed the file is saved.\nSHA-256: %s\n"), e.SHA256)
 		case "error":
 			fmt.Fprintln(stderr, e.Message)
 		case "warning":
-			fmt.Fprintln(stderr, "Warning: "+e.Message)
+			fmt.Fprintln(stderr, message("警告：", "Warning: ")+e.Message)
 		default:
 			printChatEvent(out, e)
 		}
@@ -335,10 +368,10 @@ func emitter(jsonOutput bool, out, stderr io.Writer) func(transfer.Event) {
 func serve(ctx context.Context, args []string, out, stderr io.Writer) int {
 	fs := flag.NewFlagSet("relay", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	addr := fs.String("listen", "127.0.0.1:8787", "HTTP listen address; use 0.0.0.0:8787 for direct IP access")
-	capacity := fs.Int("max-sessions", 128, "maximum active sessions")
-	configPath := fs.String("config", os.Getenv("JAND_RELAY_CONFIG"), "relay configuration file (JSON)")
-	printConfig := fs.Bool("print-config", false, "print the effective configuration and exit")
+	addr := fs.String("listen", "127.0.0.1:8787", message("HTTP 监听地址，直连 IP 时可设为 0.0.0.0:8787", "HTTP listen address; use 0.0.0.0:8787 for direct IP access"))
+	capacity := fs.Int("max-sessions", 128, message("最大并发会话数", "maximum active sessions"))
+	configPath := fs.String("config", os.Getenv("JAND_RELAY_CONFIG"), message("中继配置文件（JSON）", "relay configuration file (JSON)"))
+	printConfig := fs.Bool("print-config", false, message("输出最终生效的配置并退出", "print the effective configuration and exit"))
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -375,6 +408,7 @@ func serve(ctx context.Context, args []string, out, stderr io.Writer) int {
 	}
 	config.Logger = slog.New(slog.NewTextHandler(out, nil))
 	config.Version = version
+	config.International = international()
 	r := relay.New(config)
 	defer r.Close()
 	listener, err := net.Listen("tcp", *addr)

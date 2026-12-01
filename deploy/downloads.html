@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="$lang">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$title · Jand</title>
+<style>
+:root{color-scheme:light dark;--bg:#fafafa;--paper:#fff;--text:#18181b;--muted:#52525b;--accent:#0f766e;--line:#d9d9dd}
+@media(prefers-color-scheme:dark){:root{--bg:#131316;--paper:#1d1d21;--text:#f4f4f5;--muted:#b4b4bd;--accent:#5eead4;--line:#404047}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.55 system-ui,sans-serif}
+main{max-width:54rem;margin:auto;padding:clamp(1rem,4vw,3rem)}header,footer,nav,.links{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem 1.2rem}
+header{justify-content:space-between;border-bottom:1px solid var(--line);padding-block:.6rem 1rem}.brand{font-size:1.35rem;font-weight:750;letter-spacing:-.04em}
+h1{font-size:clamp(2rem,5vw,3rem);line-height:1.1;margin:2.4rem 0 .6rem}h2{font-size:1.5rem;margin:0}p{color:var(--muted);margin:.35rem 0 .85rem}
+a{color:var(--accent);text-underline-offset:.19em}a:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+section{background:var(--paper);border:1px solid var(--line);border-radius:1rem;margin-block:1.6rem;padding:clamp(1rem,3vw,1.8rem)}
+table{width:100%;border-collapse:collapse;margin-block:1rem;text-align:start}th,td{text-align:start;padding:.6rem .25rem;border-bottom:1px solid var(--line)}td a{display:inline-block;padding-block:.2rem}th{font-size:.9rem}summary{cursor:pointer;color:var(--accent);padding-block:.5rem}pre{padding:.7rem;background:var(--bg);overflow:auto}
+footer{margin-block:2rem}
+</style></head>
+<body><main><header><span class="brand">jand</span><a href="$other_site/downloads/" hreflang="$other_lang">$mirror_name</a></header>
+<h1>$title</h1><p>$intro</p><nav aria-label="$editions_label">$nav</nav>
+$sections
+<footer><a href="./index.json">$index_label</a><a href="https://github.com/jaredchao/jand">GitHub</a></footer>
+</main></body></html>

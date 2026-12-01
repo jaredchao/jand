@@ -35,7 +35,7 @@ var guideTopics = []string{"core", "send", "receive", "chat-host", "chat-guest",
 // mode it keeps only that mode's sections; without one it keeps both. topic
 // selects one section, or "all".
 func renderGuide(exe, relay, mode, topic string) string {
-	text := docs.Agent
+	text := message(docs.Agent, docs.AgentEN)
 	if topic != "all" {
 		head := text[:topicMarker.FindStringIndex(text)[0]]
 		parts := topicMarker.Split(text, -1)[1:]
@@ -44,7 +44,7 @@ func renderGuide(exe, relay, mode, topic string) string {
 		for i, m := range names {
 			if m[1] == topic {
 				if topic != "core" {
-					text = "# jand · 给 Agent 的使用说明（" + topic + "）\n\n"
+					text = fmt.Sprintf(message("# jand · 给 Agent 的使用说明（%s）\n\n", "# jand · Agent guide (%s)\n\n"), topic)
 				}
 				text += parts[i]
 			}
@@ -88,7 +88,7 @@ func selfCommand() string {
 // agent reads before using jand, which is too long to be the usage text.
 func helpTopic(args []string, out, stderr io.Writer) int {
 	if len(args) == 1 && args[0] == "template" {
-		fmt.Fprint(out, docs.Template)
+		fmt.Fprint(out, message(docs.Template, docs.TemplateEN))
 		return 0
 	}
 	topic := "core"
@@ -106,7 +106,7 @@ func helpTopic(args []string, out, stderr io.Writer) int {
 	relay, source := cfg.relayURL("", false)
 	fmt.Fprint(out, renderGuide(selfCommand(), relay, cfg.Chat.WakeMode, topic))
 	if source == "default" {
-		fmt.Fprintf(stderr, "Note: no relay is configured, so the guide names %s. Run jand setup, or set JAND_RELAY.\n", relay)
+		fmt.Fprintf(stderr, message("当前使用内置默认中继 %s。可运行 jand setup 或设置 JAND_RELAY 更换。\n", "The guide uses the default relay %s. To change it, run jand setup or set JAND_RELAY.\n"), relay)
 	}
 	return 0
 }

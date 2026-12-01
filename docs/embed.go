@@ -13,3 +13,13 @@ var Agent string
 //
 //go:embed jand-template.md
 var Template string
+
+// AgentEN is the English operating guide with the same topic and mode markers.
+//
+//go:embed AGENT.en.md
+var AgentEN string
+
+// TemplateEN is the English handoff template.
+//
+//go:embed jand-template.en.md
+var TemplateEN string
