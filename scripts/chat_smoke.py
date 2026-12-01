@@ -193,7 +193,7 @@ def main():
             queued = events(jand(host, "send", "--chat", "--goal", "查系统版本", "--plan", str(plan), "--advance", "auto", "--json", "--relay", url, str(packet)))[0]
             chat3 = queued["chat"]
             text = jand(guest, "--relay", url, "--out", str(root / "inbox"), "--", queued["code"])
-            assert "plan from sender" in text.stdout and "3. 汇总成一句话" in text.stdout and "join --advance" in text.stdout, text.stdout
+            assert "发起方提供的后续目标" in text.stdout and "3. 汇总成一句话" in text.stdout and "join --advance" in text.stdout, text.stdout
             joined = events(jand(guest, "chat", "join", "--json", "--advance", "auto", "--relay", url, queued["code"]))[0]
             assert [s["goal"] for s in joined["plan"]] == ["查物理内存", "汇总成一句话"] and joined["advance"] == "auto", joined
             events(jand(host, "chat", "recv", "--json", chat3))
